@@ -406,6 +406,12 @@ body:not(.at-home) #foot{display:none}
 .crow button{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:22px;font-weight:700;cursor:pointer}
 .crow b{min-width:34px;text-align:center;font-variant-numeric:tabular-nums}
 button,a,.tile,.chip{touch-action:manipulation}
+.dacts{display:flex;flex-wrap:wrap;gap:8px}
+.dacts .btn{flex:1 1 calc(33.33% - 8px);min-height:46px;display:flex;align-items:center;justify-content:center;text-align:center;padding-left:6px;padding-right:6px}
+.dacts .btn.primary{flex-basis:100%;min-height:54px;font-size:18px}
+.drules{display:flex;flex-direction:column;gap:4px}.drules .field{width:100%}
+.stats{display:flex;flex-wrap:wrap}.stats .stat{flex:1 1 calc(33.33% - 8px);text-align:center}
+body:not(.at-home):not(.at-life)::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(rgba(14,11,22,.64),rgba(14,11,22,.8) 55%,rgba(14,11,22,.92)),var(--bgimg,none) center 30%/cover no-repeat}
 .seg{max-width:100%}
 .seg button{padding:7px 12px}
 .chips .field{min-height:38px;padding:5px 9px;border-radius:99px;flex:0 0 auto;min-width:118px}
@@ -984,7 +990,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 12, 5:15 PM";
+const BUILD="Dec 12, 5:45 PM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
@@ -1308,7 +1314,7 @@ function viewHome(){
     h("button",{class:"gear bgb"+(bgOpen?" on":""),type:"button","aria-label":"Change the background picture","aria-expanded":String(bgOpen),onclick:()=>{bgOpen=!bgOpen; sfx("click"); render();}},icon("M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM3 16l5-5l4 4l3-3l6 6M15.5 9.500a1 1 0 1 0 0-.01")))];
 }
 const BGS=[{id:"hall",n:"Night hall",f:"art/menu.jpg?3"},{id:"chandelier",n:"Chandeliers",f:"art/bg-chandelier.jpg"},{id:"tealgold",n:"Teal and gold",f:"art/bg-tealgold.jpg"},{id:"silver",n:"Silver moonlight",f:"art/bg-silver.jpg"},{id:"candle",n:"Golden candlelight",f:"art/bg-candle.jpg"},{id:"starry",n:"Starry dome",f:"art/bg-starry.jpg"},{id:"snowy",n:"Snowy fireplace",f:"art/bg-snowy.jpg"},{id:"emerald",n:"Emerald pages",f:"art/bg-emerald.jpg"},{id:"crimson",n:"Crimson banners",f:"art/bg-crimson.jpg"},{id:"forest",n:"Mushroom forest",f:"art/bg-forest.jpg"},{id:"dragon",n:"Dragon's hoard",f:"art/bg-dragon.jpg"},{id:"aurora",n:"Aurora tower",f:"art/bg-aurora.jpg"},{id:"sunken",n:"Sunken temple",f:"art/bg-sunken.jpg"},{id:"lava",n:"Lava forge",f:"art/bg-lava.jpg"},{id:"ice",n:"Ice cavern",f:"art/bg-ice.jpg"},{id:"desert",n:"Desert ruins",f:"art/bg-desert.jpg"},{id:"cosmic",n:"Cosmic island",f:"art/bg-cosmic.jpg"},{id:"graveyard",n:"Haunted graveyard",f:"art/bg-graveyard.jpg"},{id:"tavern",n:"Tavern hearth",f:"art/bg-tavern.jpg"},{id:"cherry",n:"Cherry blossom shrine",f:"art/bg-cherry.jpg"},{id:"elven",n:"Elven treetops",f:"art/bg-elven.jpg"}];
-let bgId=ls.get("sb.bg","hall"); if(!BGS.some(b=>b.id===bgId))bgId="hall";
+let bgId=ls.get("sb.bg","hall"); if(!BGS.some(b=>b.id===bgId))bgId="hall"; applyBg();
 let bgOpen=false;
 function stepBg(n){const i=(BGS.findIndex(b=>b.id===bgId)+n+BGS.length)%BGS.length; setBg(BGS[i].id); hint(BGS[i].n);}
 let hintT; function hint(t){const e=$("#hint"); if(!e)return; e.textContent=t; e.classList.add("on"); clearTimeout(hintT); hintT=setTimeout(()=>e.classList.remove("on"),1300);}
@@ -1408,7 +1414,8 @@ function sheetLifeTools(){const S=lifeS;
       act("Change players or starting life",()=>{lifeSetup={n:S.players.length,start:S.start};lifeS=null;saveLife();closeSheet();}),
       act("Leave the table",()=>{closeSheet();location.hash="";})));
 }
-function setBg(id){bgId=id; ls.set("sb.bg",id); sfx("flip"); if(route.v==="home"&&!$("#sheet").classList.contains("open"))render();}
+function applyBg(){const b=BGS.find(x=>x.id===bgId)||BGS[0]; document.body.style.setProperty("--bgimg","url("+b.f+")");}
+function setBg(id){bgId=id; ls.set("sb.bg",id); applyBg(); sfx("flip"); if(route.v==="home"&&!$("#sheet").classList.contains("open"))render();}
 function artBox(tpl){ /* painted menu art, brought to life with glows; falls back to the drawn book */
   const box=h("div",{class:"art"}), drawn=()=>{box.replaceChildren(tpl&&tpl.content?tpl.content.cloneNode(true):"");box.classList.remove("paint");};
   const bg=BGS.find(b=>b.id===bgId)||BGS[0], im=h("img",{src:bg.f,alt:"",draggable:"false"}); im.addEventListener("error",drawn);
@@ -1453,12 +1460,12 @@ function viewDeck(){
   hydrate(d);
   const ed=mine(d), s=deckStats(d), max=Math.max(1,...s.curve), val=deckValue(d);
   const head=ed?[h("input",{class:"field",id:"deckname",style:"font:800 24px var(--display);width:100%",maxlength:"60","aria-label":"Deck name",value:d.name,oninput:e=>{d.name=e.target.value.slice(0,60)||"Untitled deck";saveDeck(d);}}),
-      h("div",{class:"row"},h("label",{class:"note",for:"deckformat",text:"Deck rules"}),h("select",{class:"field",id:"deckformat",onchange:e=>{d.format=e.target.value;saveDeck(d);render();}},
+      h("div",{class:"drules"},h("label",{class:"note",for:"deckformat",text:"Deck rules"}),h("select",{class:"field",id:"deckformat",onchange:e=>{d.format=e.target.value;saveDeck(d);render();}},
         [["60","60-card (Standard, Modern, Pioneer)"],["commander","Commander"],["free","No checks"]].map(([v,t])=>h("option",{value:v,selected:d.format===v,text:t}))))]
     :[h("h1",{text:d.name}),h("p",{class:"note",text:d.where==="example"?"A sample list to try things with. Copy it to make changes.":"Shared by "+(d.by||"a friend")+". Playtest it as is, or save it to your decks to keep and change it."})];
   const groups=GROUPS.map(g=>({g,es:d.cards.filter(e=>groupOf(e)===g).sort((a,b)=>a.c.mv-b.c.mv||a.c.name.localeCompare(b.c.name))})).filter(x=>x.es.length);
   return [pageHead("",  "decks","Decks"),...head,
-    h("div",{class:"row"},act("Play",()=>{startGame(d);location.hash=table?"table-"+table.code:"play";},true),
+    h("div",{class:"dacts"},act("Play",()=>{startGame(d);location.hash=table?"table-"+table.code:"play";},true),
       ed?act("Add cards",()=>{activeDeck=d.id;ls.set("sb.active",d.id);addBoard="main";location.hash="search";}):act(d.where==="link"?"Save to my decks":"Copy to my decks",()=>copyDeck(d)),
       d.cards.length?act("Share",()=>shareDeck(d)):null, ed?act("Optimize",()=>sheetOptimize(d)):null, ed?act("Paste a list",()=>sheetImport(d)):null, act("Copy list",()=>copyText(listText(d),"Deck list copied.")), ed?act("Delete",()=>sheetDelete(d)):null),
     h("div",{class:"panel stack"},
