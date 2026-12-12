@@ -304,6 +304,15 @@ body:not(.at-home) #foot{display:none}
 .back{background:#1a1230 url(art/back.jpg) center/100% 100% no-repeat;border:0;box-shadow:0 0 0 1px rgba(246,220,154,.5);color:#fff;font:800 15px var(--display);text-shadow:0 0 4px #000,0 0 8px #000,0 1px 2px #000}
 .zb .back{font-size:12px;border-width:0}
 .fix{border-top:1px solid var(--line);padding:10px 0;display:flex;flex-direction:column;gap:6px}
+.gear{position:absolute;right:10px;top:calc(8px + env(safe-area-inset-top,0px));z-index:5;width:42px;height:42px;border-radius:50%;border:1px solid rgba(246,220,154,.35);background:rgba(14,11,22,.5);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);display:grid;place-items:center;cursor:pointer;padding:0}
+.gear svg{width:24px;height:24px;fill:none;stroke:#f6dc9a;stroke-width:1.5;stroke-linejoin:round;opacity:.9}
+.hudchip{position:absolute;left:10px;top:calc(10px + env(safe-area-inset-top,0px));z-index:5;display:flex;gap:8px;align-items:baseline;padding:5px 12px;border-radius:99px;background:rgba(14,11,22,.5);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);border:1px solid rgba(246,220,154,.25);font-size:13px;color:var(--muted);pointer-events:none}
+.hudchip b{color:var(--ink);font-family:var(--display)}
+.ts .ts-body{padding-top:calc(8px + env(safe-area-inset-top,0px))}
+.ts .oppzone{margin-top:44px}
+.home .logo{text-shadow:0 2px 0 #000,0 4px 10px rgba(0,0,0,.55)}
+.logo i{filter:none;text-shadow:none}
+.home .about{text-decoration:none;border:1px solid rgba(246,220,154,.3);border-radius:99px;padding:5px 11px;background:rgba(14,11,22,.5);color:var(--ink)}
 .ts{overflow:hidden}
 .ts-body{gap:8px;padding:8px;background:radial-gradient(110% 70% at 50% 100%,#2c2050,#0e0b16 70%)}
 .myside{flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:10px;min-height:0}
@@ -704,7 +713,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 12, 2:32 AM";
+const BUILD="Dec 12, 2:45 AM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
@@ -738,6 +747,51 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("#sheet").classLi
 const act=(label,fn,primary)=>h("button",{class:"btn"+(primary?" primary":""),type:"button",text:label,onclick:fn});
 async function copyText(t,okMsg){try{await navigator.clipboard.writeText(t);toast(okMsg);}catch(e){openSheet(h("h2",{text:"Copy this text"}),h("p",{class:"note",text:"Select all of it and copy."}),h("textarea",{class:"field",id:"copybox",readonly:true},t));}}
 function softRender(){ if(dragging)return; const a=document.activeElement; if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&$("#view").contains(a))return; if($("#sheet").classList.contains("open"))return; render();}
+
+/* ---------- sound effects and music, all made in code ---------- */
+const AU={ctx:null,sfx:ls.get("sb.sfx",true),mus:ls.get("sb.music",false),step:0,timer:0};
+function actx(){
+  if(!AU.ctx){const C=window.AudioContext||window.webkitAudioContext; if(!C)return null; const c=AU.ctx=new C();
+    AU.master=c.createGain(); AU.master.gain.value=.9; AU.master.connect(c.destination);
+    AU.delay=c.createDelay(1); AU.delay.delayTime.value=.34; AU.fb=c.createGain(); AU.fb.gain.value=.42; AU.wet=c.createGain(); AU.wet.gain.value=.5;
+    AU.delay.connect(AU.fb); AU.fb.connect(AU.delay); AU.delay.connect(AU.wet); AU.wet.connect(AU.master);
+    AU.bus=c.createGain(); AU.bus.gain.value=0; AU.bus.connect(AU.master); AU.bus.connect(AU.delay);
+    const len=c.sampleRate*.5, b=c.createBuffer(1,len,c.sampleRate), d=b.getChannelData(0); for(let i=0;i<len;i++)d[i]=Math.random()*2-1; AU.noise=b; }
+  if(AU.ctx.state==="suspended")AU.ctx.resume().catch(()=>{});
+  return AU.ctx;
+}
+function tone(f,t,dur,type,vol,dest,slide,attack){const c=AU.ctx,o=c.createOscillator(),g=c.createGain(); o.type=type||"sine"; o.frequency.setValueAtTime(f,t); if(slide)o.frequency.exponentialRampToValueAtTime(slide,t+dur);
+  g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(vol,t+(attack||.012)); g.gain.exponentialRampToValueAtTime(.0001,t+dur); o.connect(g); g.connect(dest||AU.master); o.start(t); o.stop(t+dur+.05);}
+function hiss(t,dur,vol,freq,q){const c=AU.ctx,n=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain(); n.buffer=AU.noise; f.type="bandpass"; f.frequency.value=freq; f.Q.value=q||1;
+  g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.0001,t+dur); n.connect(f); f.connect(g); g.connect(AU.master); n.start(t); n.stop(t+dur+.02);}
+function sfx(name){
+  if(!AU.sfx)return; const c=actx(); if(!c)return; const t=c.currentTime+.01;
+  try{switch(name){
+    case "play": hiss(t,.16,.3,1100,.9); tone(190,t,.18,"sine",.3,null,85); tone(880,t+.05,.6,"sine",.07,AU.delay); tone(1318.5,t+.12,.6,"sine",.05,AU.delay); break;
+    case "land": hiss(t,.12,.28,520,.8); tone(130,t,.24,"sine",.36,null,62); break;
+    case "draw": hiss(t,.08,.22,2600,1.6); hiss(t+.05,.06,.12,3400,2); break;
+    case "tap": tone(560,t,.05,"triangle",.14); hiss(t,.035,.1,3000,2); break;
+    case "error": tone(170,t,.16,"sawtooth",.09,null,115); tone(125,t+.13,.22,"sawtooth",.08,null,95); break;
+    case "turn": [523.25,659.25,783.99,1046.5].forEach((f,i)=>tone(f,t+i*.085,.8,"sine",.1,AU.delay)); break;
+    case "shuffle": for(let i=0;i<7;i++)hiss(t+i*.045,.05,.16,1500+Math.random()*1800,1.4); break;
+    case "life": tone(392,t,.12,"sine",.12); break;
+    case "open": tone(293.66,t,.9,"sine",.08,AU.delay); tone(440,t+.1,.9,"sine",.07,AU.delay); tone(587.33,t+.2,1,"sine",.06,AU.delay); break;
+  }}catch(e){}
+}
+const CHORDS=[[146.83,220,369.99],[110,164.81,277.18],[123.47,185,293.66],[98,146.83,246.94]], PENT=[587.33,659.25,739.99,880,987.77,1174.66];
+function musicTick(){
+  const c=AU.ctx; if(!c||!AU.mus)return; const t=c.currentTime+.08, ch=CHORDS[AU.step++%CHORDS.length];
+  for(const f of ch)for(const det of [1,1.004]){const o=c.createOscillator(),lp=c.createBiquadFilter(),g=c.createGain(); o.type="triangle"; o.frequency.value=f*det; lp.type="lowpass"; lp.frequency.value=850;
+    g.gain.setValueAtTime(.0001,t); g.gain.linearRampToValueAtTime(.055,t+1.8); g.gain.linearRampToValueAtTime(.0001,t+5.6); o.connect(lp); lp.connect(g); g.connect(AU.bus); o.start(t); o.stop(t+5.8);}
+  for(let i=0;i<6;i++)if(Math.random()<.7){const f=PENT[Math.floor(Math.random()*PENT.length)]*(Math.random()<.3?2:1); tone(f,t+i*.68+Math.random()*.25,1.8,"sine",.035,AU.bus,null,.03);}
+}
+function setMusic(on){AU.mus=!!on; ls.set("sb.music",AU.mus); clearInterval(AU.timer); const c=on?actx():AU.ctx; if(!c)return;
+  AU.bus.gain.cancelScheduledValues(c.currentTime); AU.bus.gain.linearRampToValueAtTime(on?.8:0,c.currentTime+(on?1.2:.6));
+  if(on){musicTick(); AU.timer=setInterval(musicTick,4200);} }
+function setSfx(on){AU.sfx=!!on; ls.set("sb.sfx",AU.sfx); if(on)sfx("open");}
+document.addEventListener("pointerdown",()=>{ if(AU.mus&&!AU.timer)setMusic(true); },{passive:true});
+document.addEventListener("visibilitychange",()=>{ if(!AU.ctx)return; if(document.hidden)AU.ctx.suspend().catch(()=>{}); else if(AU.mus||AU.sfx)AU.ctx.resume().catch(()=>{}); });
+const soundRow=again=>h("div",{class:"acts"},act("Sound effects: "+(AU.sfx?"On":"Off"),()=>{setSfx(!AU.sfx);again();}),act("Music: "+(AU.mus?"On":"Off"),()=>{setMusic(!AU.mus);again();}));
 
 /* ---------- deck actions ---------- */
 function newDeck(name,cards){const d={id:newId(),where:"local",name:name||"New deck",format:"60",by:myName,owner:"",updated:Date.now(),cards:cards||[]}; decks.set(d.id,d); saveDeck(d); activeDeck=d.id; ls.set("sb.active",d.id); return d;}
@@ -805,7 +859,7 @@ function deckRow(d){const s=deckStats(d), cols=COLORS.filter(k=>s.pips[k]), v=de
     h("span",null,h("b",{text:d.name}),h("small",{text:s.total+" cards"+(v?" · about "+money(v):"")})),
     h("span",{class:"dots"},cols.map(k=>h("span",{class:"dot",style:"background:var(--f"+k+")"}))));}
 function icon(d,fill){const NS="http://www.w3.org/2000/svg", sv=document.createElementNS(NS,"svg"), p=document.createElementNS(NS,"path"); sv.setAttribute("viewBox","0 0 24 24"); sv.setAttribute("aria-hidden","true"); p.setAttribute("d",d); if(fill)p.setAttribute("class","f"); sv.append(p); return sv;}
-const tile=(label,d,to,go)=>h("button",{class:"tile"+(go?" go":""),type:"button",onclick:()=>location.hash=to},icon(d,go),h("span",{text:label}));
+const tile=(label,d,to,go)=>h("button",{class:"tile"+(go?" go":""),type:"button",onclick:()=>{sfx("open");location.hash=to;}},icon(d,go),h("span",{text:label}));
 const pageHead=(title,to,label)=>h("div",{class:"phead"},h("button",{class:"btn small",type:"button",text:"‹ "+(label||"Menu"),onclick:()=>location.hash=to||""}),h("h1",{text:title}),h("span"));
 function viewHome(){
   const art=document.querySelector("#t-book"), cv=h("canvas",{"aria-hidden":"true"});
@@ -820,7 +874,8 @@ function viewHome(){
     h("div",{class:"row",style:"justify-content:center;gap:4px"},
       HOSTED?null:h("button",{class:"about",type:"button",text:"\u21bb Refresh",onclick:()=>{location.replace(location.pathname+"?v="+Date.now());}}),
       h("button",{class:"about",type:"button",text:"About",onclick:()=>openSheet(h("h2",{text:"About Spellbook"}),h("p",{class:"note",text:$("#foot").textContent}),h("p",{class:"note",text:"Version: "+BUILD}))}),
-      h("span",{class:"about",style:"text-decoration:none;cursor:default",text:BUILD})))];
+      h("button",{class:"about",type:"button","aria-pressed":String(AU.mus),text:"\u266a Music "+(AU.mus?"on":"off"),onclick:()=>{setMusic(!AU.mus);render();}}),
+      h("button",{class:"about",type:"button","aria-pressed":String(AU.sfx),text:"Sound "+(AU.sfx?"on":"off"),onclick:()=>{setSfx(!AU.sfx);render();}})))];
 }
 function artBox(tpl){ /* painted menu art, brought to life with glows; falls back to the drawn book */
   const box=h("div",{class:"art"}), drawn=()=>{box.replaceChildren(tpl&&tpl.content?tpl.content.cloneNode(true):"");box.classList.remove("paint");};
@@ -941,17 +996,22 @@ function viewSearch(){
 }
 
 /* ---------- playtest ---------- */
-function startGame(d){game=newGame(d);saveGame();sendSeat();hydrate(d);}
+function startGame(d){game=newGame(d);sfx("shuffle");saveGame();sendSeat();hydrate(d);}
+function endTurn(g,force){ /* rule: discard down to seven cards before your turn ends */
+  if(!force&&g.hand.length>7){sfx("error");const n=g.hand.length-7; openSheet(h("h2",{text:"Discard "+n+" card"+(n===1?"":"s")+" first"}),h("p",{text:"You have "+g.hand.length+" cards in hand. The rules have you discard down to 7 before your turn ends. Tap cards in your hand and choose Discard, then end the turn."}),
+      h("p",{class:"note",text:"If a card gives you no maximum hand size, end the turn anyway."}),h("div",{class:"acts"},act("End the turn anyway",()=>{$("#sheet").classList.remove("open");endTurn(g,true);})));return;}
+  nextTurn(g);sfx("turn");after();render();
+}
 function after(){saveGame();sendSeat();}
 function doMove(id,to,where){moveCard(game,id,to,where);after();closeSheet();}
 function setTap(x,t){x.t=t; game.float=(game.float||[]).filter(v=>v!==x.i); if(t&&manaOf(x.c))game.float.push(x.i); glog(game,x.c.name+(t?" tapped.":" untapped."));}
-function toggleTap(x){setTap(x,!x.t);after();render();}
+function toggleTap(x){setTap(x,!x.t);sfx("tap");after();render();}
 function tryPlay(x,from,force){
   const g=game, r=force?{ok:true,use:[],forced:true,land:isLand(x.c)&&!x.c.mana_cost}:checkPlay(g,x,from);
-  if(!r.ok){openSheet(h("h2",{text:"You can't play "+x.c.name+" yet"}),h("p",{text:r.why}),
+  if(!r.ok){sfx("error");openSheet(h("h2",{text:"You can't play "+x.c.name+" yet"}),h("p",{text:r.why}),
       h("p",{class:"note",text:"Spellbook checks land drops, mana costs and commander tax. It doesn't know every card's special text, so if a card or ability lets you do this, play it anyway."}),
       h("div",{class:"acts"},act("Play it anyway",()=>{$("#sheet").classList.remove("open");tryPlay(x,from,true);})));return;}
-  const msg=commitPlay(g,x,from,r); after(); render(); if(!r.land||r.forced)toast(msg);
+  const msg=commitPlay(g,x,from,r); sfx(r.land?"land":"play"); after(); render(); if(!r.land||r.forced)toast(msg);
 }
 let dragging=false, peekEl=null;
 function showPeek(c,hand){hidePeek(); peekEl=h("div",{class:"peek"+(hand?" hp":""),"aria-hidden":"true"},h("div",{class:"bigc"},cardImg(c))); document.body.append(peekEl);}
@@ -1021,13 +1081,13 @@ function sheetZone(zone,n){
   const title=zone==="lib"?(n==null?"Your library":n?"Top "+Math.min(n,total)+" of your library":"Your whole library"):"Your "+ZNAME[zone];
   if(zone==="lib"){ if(n==null)list=[]; else if(n)list=list.slice(0,n); else list.sort((a,b)=>a.c.name.localeCompare(b.c.name)); }
   openSheet(h("h2",{text:title+" ("+total+" cards)"}),
-    zone==="lib"?h("div",{class:"row"},[1,3,7].map(k=>act("Top "+k,()=>sheetZone("lib",k))),act("All",()=>sheetZone("lib",0)),act("Shuffle",()=>{shuffle(game.lib);glog(game,"Shuffled library.");after();toast("Library shuffled.");})):null,
+    zone==="lib"?h("div",{class:"row"},[1,3,7].map(k=>act("Top "+k,()=>sheetZone("lib",k))),act("All",()=>sheetZone("lib",0)),act("Shuffle",()=>{shuffle(game.lib);glog(game,"Shuffled library.");sfx("shuffle");after();toast("Library shuffled.");})):null,
     zone==="lib"&&n?h("p",{class:"note",text:"Shown from the top down."}):null,
     zone==="lib"&&n==null?h("p",{class:"note",text:"Cards stay hidden until you choose how many to look at."}):list.length?h("div",{class:"lane",style:"--w:84px"},list.map((x,i)=>pc(x,()=>openViewer(list,i,zone)))):h("p",{class:"note",text:"Nothing here."}));
 }
 function sheetMore(){
   const life=n=>act((n>0?"+":"−")+Math.abs(n)+" life",()=>{game.life+=n;after();closeSheet();});
-  openSheet(h("h2",{text:"Table menu"}),h("div",{class:"acts"},
+  openSheet(h("h2",{text:game.deckName}),h("div",{class:"acts"},act("\u2039 Main menu",()=>{$("#sheet").classList.remove("open");location.hash="";},true),act("Next turn",()=>{$("#sheet").classList.remove("open");endTurn(game);})),soundRow(sheetMore),h("h3",{text:"Table"}),h("div",{class:"acts"},
     act("Untap all",()=>{game.bf.forEach(x=>x.t=false);game.float=[];glog(game,"Untapped everything.");after();closeSheet();}),act("Draw 7",()=>{drawN(game,7);glog(game,"Drew 7.");after();closeSheet();}),
     act("Look at library",()=>sheetZone("lib",null)),act("Graveyard "+game.gy.length,()=>sheetZone("gy",0)),act("Exile "+game.ex.length,()=>sheetZone("ex",0)),
     act("Roll a d20",()=>{const r=1+Math.floor(Math.random()*20);glog(game,"Rolled a d20: "+r+".");after();closeSheet();toast("d20: "+r);}),act("Flip a coin",()=>{const r=Math.random()<.5?"heads":"tails";glog(game,"Coin flip: "+r+".");after();closeSheet();toast("Coin: "+r);}),
@@ -1063,8 +1123,8 @@ function viewStart(g){
     h("div",{class:"tray",style:"flex-direction:column;align-items:stretch"},
       h("div",{class:"row",style:"justify-content:center"},h("label",{for:"mullrule",text:"Mulligan"}),h("select",{class:"field",id:"mullrule",onchange:e=>{g.rule=e.target.value;saveGame();render();}},
         [["london","London"],["multi","Multiplayer (first free)"]].map(([v,t])=>h("option",{value:v,selected:g.rule===v,text:t})))),
-      h("div",{class:"row",style:"justify-content:center"},act("Mulligan",()=>{mulligan(g);g.sel=[];after();render();}),
-        h("button",{class:"btn primary",type:"button",style:"min-width:120px",disabled:g.sel.length!==owed,text:"Keep",onclick:()=>{keepHand(g);after();render();}}))));
+      h("div",{class:"row",style:"justify-content:center"},act("Mulligan",()=>{mulligan(g);g.sel=[];sfx("shuffle");after();render();}),
+        h("button",{class:"btn primary",type:"button",style:"min-width:120px",disabled:g.sel.length!==owed,text:"Keep",onclick:()=>{keepHand(g);sfx("turn");after();render();}}))));
 }
 function viewPlay(){
   if(!game){
@@ -1077,9 +1137,8 @@ function viewPlay(){
   const bfc=x=>{let t=0; return pc(x,()=>{ if(t){clearTimeout(t);t=0;openViewer([x],0,"bf");} else t=setTimeout(()=>{t=0;toggleTap(x);},240); });};
   const vw=Math.min(window.innerWidth||375,860), cw=Math.round(Math.max(70,Math.min(118,vw*0.22))), n=g.hand.length, step=n>1?Math.min(cw*0.7,(vw-28-cw)/(n-1)):0;
   return [h("div",{class:"ts"},
-    h("div",{class:"ts-head"},h("button",{class:"btn small",type:"button","aria-label":"Back to the menu",text:"‹ Menu",onclick:()=>location.hash=""}),
-      h("div",{class:"ts-title"},h("b",{text:g.deckName}),h("span",{text:"Turn "+g.turn+" · "+manaSources(g).length+" mana ready"})),
-      h("button",{class:"btn small",type:"button","aria-label":"Table menu",text:"⋯",onclick:sheetMore})),
+    h("div",{class:"hudchip","aria-label":"Turn "+g.turn+", "+manaSources(g).length+" mana ready"},h("b",{text:"Turn "+g.turn}),h("span",{text:manaSources(g).length+" mana"})),
+    h("button",{class:"gear",type:"button","aria-label":"Menu and settings",onclick:sheetMore},icon("M12 15.5a3.5 3.5 0 1 0 0-7a3.5 3.5 0 0 0 0 7zM19.4 13a7.6 7.6 0 0 0 0-2l2-1.500l-2-3.400l-2.300 1a7.6 7.6 0 0 0-1.700-1L15 3.500h-4l-.4 2.600a7.6 7.6 0 0 0-1.700 1l-2.300-1l-2 3.400l2 1.500a7.6 7.6 0 0 0 0 2l-2 1.500l2 3.400l2.300-1a7.6 7.6 0 0 0 1.700 1l.4 2.600h4l.4-2.600a7.6 7.6 0 0 0 1.700-1l2.300 1l2-3.400z")),
     h("div",{class:"ts-body"},
       table?h("div",{class:"oppzone"},seats.map(oppMat),table.status!=="open"||!seats.length?h("p",{class:"hint",text:table.status==="open"?"Table "+table.code+": waiting for someone else to sit down.":table.status==="connecting"?"Connecting to table "+table.code+"…":"Table "+table.code+" isn't connected. Open the menu to retry."}):null):null,
       h("div",{class:"myside"},
@@ -1088,13 +1147,13 @@ function viewPlay(){
         crea.length?h("div",{class:"lane"},crea.map(bfc)):null,
         lands.length||other.length?h("div",{class:"lane lands"},stacksOf(lands,bfc),other.map(bfc)):null)),
     h("div",{class:"bar"},
-      h("div",{class:"lifeb"},h("button",{class:"btn small",type:"button","aria-label":"Lose 1 life",text:"−",onclick:()=>{g.life--;after();render();}}),h("strong",{"aria-label":"Life total",text:g.life}),h("button",{class:"btn small",type:"button","aria-label":"Gain 1 life",text:"+",onclick:()=>{g.life++;after();render();}})),
+      h("div",{class:"lifeb"},h("button",{class:"btn small",type:"button","aria-label":"Lose 1 life",text:"−",onclick:()=>{g.life--;sfx("life");after();render();}}),h("strong",{"aria-label":"Life total",text:g.life}),h("button",{class:"btn small",type:"button","aria-label":"Gain 1 life",text:"+",onclick:()=>{g.life++;sfx("life");after();render();}})),
       h("button",{class:"zb",type:"button","aria-label":"Graveyard, "+g.gy.length+" cards",onclick:()=>sheetZone("gy",0)},h("span",{class:"zi"},topFace("gy")),h("span",{text:"Yard "+g.gy.length})),
-      h("button",{class:"zb",type:"button","aria-label":"Library, "+g.lib.length+" cards. Tap to draw.",onclick:()=>{glog(g,drawN(g,1)?"Drew a card.":"Library is empty.");after();render();}},h("span",{class:"zi"},g.lib.length?h("span",{class:"back",text:g.lib.length}):h("span",{class:"empty"})),h("span",{text:"Draw"})),
-      h("button",{class:"btn primary next",type:"button","aria-label":"Next turn. Now turn "+g.turn,text:"Next turn ›",onclick:()=>{nextTurn(g);after();render();}})),
-    fanCtl(h("div",{class:"fan",style:"--w:"+cw+"px"},n?g.hand.map((x,i)=>{const o=i-(n-1)/2, el=handCard(g,x,i); el.style.left="calc(50% + "+(o*step-cw/2).toFixed(1)+"px)"; el.style.transform="rotate("+(o*3).toFixed(1)+"deg) translateY("+(o*o*1.6).toFixed(1)+"px)"; el.style.zIndex=String(i+1); return el;}):h("p",{class:"hint",style:"text-align:center;padding-top:14px",text:"Your hand is empty."})),g))];
+      h("button",{class:"zb",type:"button","aria-label":"Library, "+g.lib.length+" cards. Tap to draw.",onclick:()=>{glog(g,drawN(g,1)?"Drew a card.":"Library is empty.");sfx("draw");after();render();}},h("span",{class:"zi"},g.lib.length?h("span",{class:"back",text:g.lib.length}):h("span",{class:"empty"})),h("span",{text:"Draw"})),
+      h("button",{class:"btn primary next",type:"button","aria-label":"Next turn. Now turn "+g.turn,text:"Next turn ›",onclick:()=>endTurn(g)})),
+    fanCtl(h("div",{class:"fan",style:"--w:"+cw+"px"},n?g.hand.map((x,i)=>{const o=i-(n-1)/2, el=handCard(g,x,i); el.style.left="calc(50% + "+(o*step-cw/2).toFixed(1)+"px)"; el.style.transform="rotate("+(o*3).toFixed(1)+"deg) translateY("+(o*o*1.6).toFixed(1)+"px)"; el.style.zIndex=String(n-i); return el;}):h("p",{class:"hint",style:"text-align:center;padding-top:14px",text:"Your hand is empty."})),g))];
 }
-function stacksOf(xs,mk){const m=new Map(); for(const x of xs){if(!m.has(x.c.name))m.set(x.c.name,[]); m.get(x.c.name).push(x);} return [...m.values()].map(a=>h("div",{class:"stk"},a.sort((p,q)=>(p.t?1:0)-(q.t?1:0)).map(mk)));}
+function stacksOf(xs,mk){const m=new Map(); for(const x of xs){if(!m.has(x.c.name))m.set(x.c.name,[]); m.get(x.c.name).push(x);} return [...m.values()].map(a=>h("div",{class:"stk"},a.sort((p,q)=>(p.t?1:0)-(q.t?1:0)).map((x,i)=>{const el=mk(x); el.style.zIndex=String(a.length-i); return el;})));}
 
 /* ---------- live table (peer to peer) ---------- */
 const PFX="spellbook-table-";
