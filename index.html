@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0e0b16">
 <meta name="apple-mobile-web-app-title" content="Spellbook">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="apple-touch-icon" href="art/icon.png?6">
 <link rel="icon" type="image/png" href="art/icon.png?6">
 <title>Spellbook</title>
@@ -350,7 +350,7 @@ body:not(.at-home) #foot{display:none}
 .at-life main{padding:0;max-width:none;height:100vh}
 @supports (height:100dvh){.at-life main{height:100dvh}}
 .at-life #view{height:100%}
-.lifeg{position:fixed;inset:0;display:grid;gap:5px;padding:5px;background:#07060c;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.lifeg{position:fixed;inset:calc(env(safe-area-inset-top,0px) + 30px) 0 0 0;display:grid;gap:5px;padding:5px;background:#07060c;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 .lrow{display:grid;gap:5px;min-height:0}
 .lp{position:relative;overflow:hidden;border-radius:18px;background:var(--pc,#3a2c5e);min-width:0;min-height:0;box-shadow:0 0 0 1px rgba(246,220,154,.35)}
 .lpin::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.5),rgba(0,0,0,.15) 30%,rgba(0,0,0,.25) 60%,rgba(0,0,0,.72)),var(--art,none) center 38%/cover no-repeat;z-index:0}
@@ -395,7 +395,7 @@ body:not(.at-home) #foot{display:none}
 .lwho i{font-style:normal;font-size:1.5em;vertical-align:-.12em;margin-right:.2em}
 .lmore{position:absolute;bottom:calc(var(--u)*3);left:50%;transform:translateX(-50%);z-index:2;border:1px solid rgba(255,255,255,.4);background:rgba(0,0,0,.28);color:#fff;border-radius:99px;padding:calc(var(--u)*2.2) calc(var(--u)*6);font:700 calc(var(--u)*7.5) var(--body);cursor:pointer;white-space:nowrap}
 .lmsg{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.82);font:800 calc(var(--u)*18) var(--display);pointer-events:none;text-align:center}
-.lhub{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:20;width:54px;height:54px;border-radius:50%;border:2px solid #f6dc9a;background:radial-gradient(circle at 35% 30%,#4a3a78,#14101f 70%);box-shadow:0 0 0 4px #07060c,0 0 18px rgba(246,220,154,.55)!important;color:#f6dc9a;font-size:22px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.6)}
+.lhub{position:fixed;left:50%;top:calc(50% + (env(safe-area-inset-top,0px) + 30px)/2);transform:translate(-50%,-50%);z-index:20;width:54px;height:54px;border-radius:50%;border:2px solid #f6dc9a;background:radial-gradient(circle at 35% 30%,#4a3a78,#14101f 70%);box-shadow:0 0 0 4px #07060c,0 0 18px rgba(246,220,154,.55)!important;color:#f6dc9a;font-size:22px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.6)}
 .lset{max-width:420px;margin:0 auto;padding:calc(var(--topgap) + 8px) 16px 24px;display:flex;flex-direction:column;gap:14px}
 .pick{display:flex;flex-wrap:wrap;gap:8px}
 .pick button{min-width:46px;height:46px;border-radius:12px;border:2px solid var(--line);background:var(--surface);color:var(--ink);font-size:22px;cursor:pointer;padding:0 10px}
@@ -984,7 +984,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 12, 5:00 PM";
+const BUILD="Dec 12, 5:15 PM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
