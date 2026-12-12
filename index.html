@@ -331,10 +331,11 @@ body:not(.at-home) #foot{display:none}
 .vol{display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--muted)}
 .vol input{width:100%;accent-color:var(--accent);height:30px}
 .home .gear{position:absolute;top:calc(var(--topgap) + 54px);right:12px}
-.at-home #nexttrack{top:calc(var(--topgap) + 104px)}
+.at-home #nexttrack,.at-home .mt{top:calc(var(--topgap) + 104px)}
 #sheet .chips{flex:0 0 auto;flex-wrap:wrap;overflow:visible}
 #sheet .acts,#sheet .vol,#sheet h3,#sheet details{flex:0 0 auto}
-#nexttrack{position:fixed;right:12px;top:calc(var(--topgap) + 52px);z-index:35;width:38px;height:38px;border-radius:50%;border:1px solid rgba(246,220,154,.35);background:rgba(14,11,22,.5);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);color:#f6dc9a;font:700 15px var(--body);cursor:pointer;padding:0;letter-spacing:-1px}
+#mprev{right:100px!important}#mnext{right:56px!important}.mt{display:none;font-size:22px!important;line-height:1;padding:0 0 3px!important}body.mopen .mt{display:block}body.mopen .gear.inl{visibility:hidden}body.mopen #nexttrack{border-color:#f6dc9a}
+#nexttrack,.mt{position:fixed;right:12px;top:calc(var(--topgap) + 52px);z-index:35;width:38px;height:38px;border-radius:50%;border:1px solid rgba(246,220,154,.35);background:rgba(14,11,22,.5);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);color:#f6dc9a;font:700 15px var(--body);cursor:pointer;padding:0;letter-spacing:-1px}
 .gear.inl{position:static;justify-self:end;width:38px;height:38px;margin-right:46px}
 .qrow{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:14px;font-variant-numeric:tabular-nums}
 .qrow button{width:48px;height:48px;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-weight:700;font-size:24px;cursor:pointer}
@@ -345,7 +346,7 @@ body:not(.at-home) #foot{display:none}
 /* ---- in-person life counter ---- */
 .home .tile{font-size:clamp(11px,1.9vh,14px)}
 .at-life{padding:0!important;overflow:hidden;background:#07060c!important}
-.at-life .top,.at-life #foot,.at-life #nexttrack{display:none!important}
+.at-life .top,.at-life #foot,.at-life #nexttrack,.at-life .mt{display:none!important}
 .at-life main{padding:0;max-width:none;height:100vh}
 @supports (height:100dvh){.at-life main{height:100dvh}}
 .at-life #view{height:100%}
@@ -491,7 +492,7 @@ button,a,.tile,.chip{touch-action:manipulation}
 </svg></template>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="sigil" viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke-width="2.5"/><circle cx="50" cy="50" r="35" fill="none" stroke-width="1" stroke-dasharray="2 4"/><polygon points="50.0,19.0 54.6,38.9 71.9,28.1 61.1,45.4 81.0,50.0 61.1,54.6 71.9,71.9 54.6,61.1 50.0,81.0 45.4,61.1 28.1,71.9 38.9,54.6 19.0,50.0 38.9,45.4 28.1,28.1 45.4,38.9" stroke="none"/><circle cx="50" cy="50" r="5.5" fill="#1a1230" stroke="none"/></symbol></svg>
 <div id="sheet" role="dialog" aria-modal="true" aria-label="Details"><div class="box" id="sheetbox"></div></div>
-<button id="nexttrack" type="button" aria-label="Next music track">♪›</button>
+<button id="mprev" class="mt" type="button" aria-label="Previous music track">‹</button><button id="mnext" class="mt" type="button" aria-label="Next music track">›</button><button id="nexttrack" type="button" aria-label="Music: show the back and next buttons" aria-expanded="false">♪</button>
 <div id="toast" role="status"></div><div id="hint" role="status"></div>
 <script>
 "use strict";
@@ -977,7 +978,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 12, 4:30 PM";
+const BUILD="Dec 12, 4:45 PM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
@@ -1174,8 +1175,10 @@ function setMusic(on){ if(on&&AU.own)setOwn(false); AU.mus=!!on; ls.set("sb.musi
   if(AU.kind==="song"&&SONGS.length){songPlay(AU.songShuffle?nextSong():Math.min(SONGS.length-1,ls.get("sb.song",0)));return;}
   if(AU.shuffle)AU.cur=pickTrack(); AU.shown=-1; musicStart(); }
 function setTrack(i){ AU.kind="synth"; ls.set("sb.kind","synth"); AU.started=true; if(AU.el)AU.el.pause(); if(typeof i==="number"){AU.shuffle=false;AU.cur=i;} else {AU.shuffle=i==="shuffle"?true:i; AU.cur=pickTrack();} ls.set("sb.track",i); AU.mus=true; ls.set("sb.music",true); if(AU.own)setOwn(false); AU.shown=-1; musicStart(); }
-function nextTrack(){ AU.started=true; if(AU.kind==="song"&&SONGS.length){AU.mus=true; ls.set("sb.music",true); if(AU.own)setOwn(false); songPlay(nextSong(true)); return;} const k=(AU.cur+1)%TRACKS.length; if(!AU.shuffle)ls.set("sb.track",k); AU.cur=k; AU.mus=true; ls.set("sb.music",true); if(AU.own)setOwn(false); AU.shown=-1; musicStart();}
-document.querySelector("#nexttrack").addEventListener("click",nextTrack);
+function nextTrack(dir){ dir=dir===-1?-1:1; AU.started=true; if(AU.kind==="song"&&SONGS.length){AU.mus=true; ls.set("sb.music",true); if(AU.own)setOwn(false); songPlay(dir<0?(AU.songCur-1+SONGS.length)%SONGS.length:nextSong(true)); return;} const k=(AU.cur+dir+TRACKS.length)%TRACKS.length; if(!AU.shuffle)ls.set("sb.track",k); AU.cur=k; AU.mus=true; ls.set("sb.music",true); if(AU.own)setOwn(false); AU.shown=-1; musicStart();}
+document.querySelector("#nexttrack").addEventListener("click",e=>{const on=document.body.classList.toggle("mopen"); e.currentTarget.setAttribute("aria-expanded",String(on)); sfx("click");});
+document.querySelector("#mnext").addEventListener("click",()=>nextTrack(1));
+document.querySelector("#mprev").addEventListener("click",()=>nextTrack(-1));
 function setOwn(on){ /* let the player's own music app keep playing; the app then only adds sound effects on top */
   AU.own=!!on; ls.set("sb.own",AU.own); if(on&&AU.mus)setMusic(false);
   try{ if(navigator.audioSession)navigator.audioSession.type=on?"ambient":"playback"; }catch(e){}
