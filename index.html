@@ -319,6 +319,10 @@ body:not(.at-home) #foot{display:none}
 .home{padding-top:calc(env(safe-area-inset-top,0px) + 46px)!important}
 .home .gear.bgb{top:calc(var(--topgap) + 154px);width:38px;height:38px;right:14px}
 .home .gear.bgb svg{width:20px;height:20px}
+.home .gear.bga{font-size:24px;line-height:1;color:var(--ink);padding:0 0 3px}
+.home .gear.bgb.on{border-color:var(--gold,#e6c477)}
+#hint{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 4px);z-index:60;text-align:center;font-size:12px;letter-spacing:.04em;color:rgba(255,255,255,.72);text-shadow:0 1px 3px rgba(0,0,0,.9);pointer-events:none;opacity:0;transition:opacity .25s}
+#hint.on{opacity:1}
 .ts-head{padding-top:var(--topgap)!important}
 .ts .ts-body{padding-top:var(--topgap)}
 .gear{top:var(--topgap)}
@@ -429,7 +433,7 @@ body:not(.at-home) #foot{display:none}
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="sigil" viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke-width="2.5"/><circle cx="50" cy="50" r="35" fill="none" stroke-width="1" stroke-dasharray="2 4"/><polygon points="50.0,19.0 54.6,38.9 71.9,28.1 61.1,45.4 81.0,50.0 61.1,54.6 71.9,71.9 54.6,61.1 50.0,81.0 45.4,61.1 28.1,71.9 38.9,54.6 19.0,50.0 38.9,45.4 28.1,28.1 45.4,38.9" stroke="none"/><circle cx="50" cy="50" r="5.5" fill="#1a1230" stroke="none"/></symbol></svg>
 <div id="sheet" role="dialog" aria-modal="true" aria-label="Details"><div class="box" id="sheetbox"></div></div>
 <button id="nexttrack" type="button" aria-label="Next music track">♪›</button>
-<div id="toast" role="status"></div>
+<div id="toast" role="status"></div><div id="hint" role="status"></div>
 <script>
 "use strict";
 /*PURE*/
@@ -914,7 +918,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 12, 6:05 AM";
+const BUILD="Dec 12, 12:50 PM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
@@ -1005,7 +1009,7 @@ function songPlay(i){const c=actx(); if(!c||!SONGS[i])return; clearInterval(AU.t
     AU.el.addEventListener("ended",()=>{ if(AU.mus&&AU.kind==="song")songPlay(nextSong()); });
     AU.el.addEventListener("error",()=>{ if(AU.mus&&AU.kind==="song")toast("Couldn't load that song. Check your connection."); });
     try{AU.elSrc=c.createMediaElementSource(AU.el); AU.elGain=c.createGain(); AU.elSrc.connect(AU.elGain); AU.elGain.connect(AU.master);}catch(e){} }
-  AU.songCur=i; ls.set("sb.song",i); if(AU.elGain)AU.elGain.gain.value=AU.mvol; AU.el.src=SONGS[i].f; const p=AU.el.play(); if(p&&p.catch)p.catch(()=>{}); toast("\u266a "+SONGS[i].n); }
+  AU.songCur=i; ls.set("sb.song",i); if(AU.elGain)AU.elGain.gain.value=AU.mvol; AU.el.src=SONGS[i].f; const p=AU.el.play(); if(p&&p.catch)p.catch(()=>{}); hint("\u266a "+SONGS[i].n); }
 function setSong(i){AU.kind="song"; ls.set("sb.kind","song"); if(i==="shuffle"){AU.songShuffle=true; i=nextSong();} else AU.songShuffle=false; ls.set("sb.songshuffle",AU.songShuffle); AU.mus=true; ls.set("sb.music",true); AU.started=true; if(AU.own)setOwn(false); songPlay(i); }
 /* ---------- music: peaceful orchestral pieces and tavern tunes, played by the app ---------- */
 const MODES={maj:[0,2,4,5,7,9,11],dor:[0,2,3,5,7,9,10],mix:[0,2,4,5,7,9,10],aeo:[0,2,3,5,7,8,10],lyd:[0,2,4,6,7,9,11]};
@@ -1098,7 +1102,7 @@ function cutMusic(on){const c=AU.ctx; if(!c)return;
   AU.bus=c.createGain(); AU.bus.gain.value=on?AU.mvol:0; AU.bus.connect(AU.master); AU.bus.connect(AU.send); AU.bus.connect(AU.mwet);
 }
 function musicStart(){const c=actx(); if(!c)return; cutMusic(true); const tr=TRACKS[AU.cur], calm=tr.st==="calm"; AU.spb=calm?tr.m*2:(tr.six?6:8); AU.stepDur=calm?60/tr.bpm/2:(tr.six?60/tr.bpm/3:60/tr.bpm/2); AU.n=0; AU.next=c.currentTime+.08; AU.began=c.currentTime; AU.motif=makeMotif(tr,AU.cur);
-  AU.send.gain.value=calm?.95:.3; if(AU.shown!==AU.cur){AU.shown=AU.cur; toast("\u266a "+tr.n);} clearInterval(AU.timer); AU.timer=setInterval(musicPump,170);}
+  AU.send.gain.value=calm?.95:.3; if(AU.shown!==AU.cur){AU.shown=AU.cur; hint("\u266a "+tr.n);} clearInterval(AU.timer); AU.timer=setInterval(musicPump,170);}
 function musicPump(){const c=AU.ctx; if(!c||!AU.mus||c.state!=="running")return; if(AU.next<c.currentTime)AU.next=c.currentTime+.06;
   while(AU.next<c.currentTime+.7){
     if(AU.shuffle&&AU.n>0&&AU.n%(AU.spb*4)===0&&c.currentTime-AU.began>150){AU.cur=pickTrack(); musicStart(); return;}
@@ -1227,10 +1231,15 @@ function viewHome(){
       tile("Cards","M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14zM20.5 20.5l-4.5-4.5","search"),
       tile("Friends","M8 11a3 3 0 1 0 0-6a3 3 0 0 0 0 6zM16.5 11a3 3 0 1 0 0-6a3 3 0 0 0 0 6zM2 20c0-3 2.7-5 6-5s6 2 6 5M15 15.2c3.6-.8 7 1.300 7 4.800","friends")),
     h("button",{class:"gear",type:"button","aria-label":"Settings",onclick:sheetSettings},icon(GEAR)),
-    h("button",{class:"gear bgb",type:"button","aria-label":"Change the background picture",onclick:()=>{const i=(BGS.findIndex(b=>b.id===bgId)+1)%BGS.length; setBg(BGS[i].id); toast("Background: "+BGS[i].n);}},icon("M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM3 16l5-5l4 4l3-3l6 6M15.5 9.500a1 1 0 1 0 0-.01")))];
+    bgOpen?h("button",{class:"gear bgb bga",style:"right:102px",type:"button","aria-label":"Previous background",text:"\u2039",onclick:()=>stepBg(-1)}):null,
+    bgOpen?h("button",{class:"gear bgb bga",style:"right:58px",type:"button","aria-label":"Next background",text:"\u203a",onclick:()=>stepBg(1)}):null,
+    h("button",{class:"gear bgb"+(bgOpen?" on":""),type:"button","aria-label":"Change the background picture","aria-expanded":String(bgOpen),onclick:()=>{bgOpen=!bgOpen; sfx("click"); render();}},icon("M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM3 16l5-5l4 4l3-3l6 6M15.5 9.500a1 1 0 1 0 0-.01")))];
 }
 const BGS=[{id:"hall",n:"Night hall",f:"art/menu.jpg?3"},{id:"chandelier",n:"Chandeliers",f:"art/bg-chandelier.jpg"},{id:"tealgold",n:"Teal and gold",f:"art/bg-tealgold.jpg"},{id:"silver",n:"Silver moonlight",f:"art/bg-silver.jpg"},{id:"candle",n:"Golden candlelight",f:"art/bg-candle.jpg"},{id:"starry",n:"Starry dome",f:"art/bg-starry.jpg"},{id:"snowy",n:"Snowy fireplace",f:"art/bg-snowy.jpg"},{id:"emerald",n:"Emerald pages",f:"art/bg-emerald.jpg"},{id:"crimson",n:"Crimson banners",f:"art/bg-crimson.jpg"},{id:"forest",n:"Mushroom forest",f:"art/bg-forest.jpg"},{id:"dragon",n:"Dragon's hoard",f:"art/bg-dragon.jpg"},{id:"aurora",n:"Aurora tower",f:"art/bg-aurora.jpg"},{id:"sunken",n:"Sunken temple",f:"art/bg-sunken.jpg"},{id:"lava",n:"Lava forge",f:"art/bg-lava.jpg"},{id:"ice",n:"Ice cavern",f:"art/bg-ice.jpg"},{id:"desert",n:"Desert ruins",f:"art/bg-desert.jpg"},{id:"cosmic",n:"Cosmic island",f:"art/bg-cosmic.jpg"},{id:"graveyard",n:"Haunted graveyard",f:"art/bg-graveyard.jpg"},{id:"tavern",n:"Tavern hearth",f:"art/bg-tavern.jpg"},{id:"cherry",n:"Cherry blossom shrine",f:"art/bg-cherry.jpg"},{id:"elven",n:"Elven treetops",f:"art/bg-elven.jpg"}];
 let bgId=ls.get("sb.bg","hall"); if(!BGS.some(b=>b.id===bgId))bgId="hall";
+let bgOpen=false;
+function stepBg(n){const i=(BGS.findIndex(b=>b.id===bgId)+n+BGS.length)%BGS.length; setBg(BGS[i].id); hint(BGS[i].n);}
+let hintT; function hint(t){const e=$("#hint"); if(!e)return; e.textContent=t; e.classList.add("on"); clearTimeout(hintT); hintT=setTimeout(()=>e.classList.remove("on"),1300);}
 function setBg(id){bgId=id; ls.set("sb.bg",id); sfx("flip"); if(route.v==="home"&&!$("#sheet").classList.contains("open"))render();}
 function artBox(tpl){ /* painted menu art, brought to life with glows; falls back to the drawn book */
   const box=h("div",{class:"art"}), drawn=()=>{box.replaceChildren(tpl&&tpl.content?tpl.content.cloneNode(true):"");box.classList.remove("paint");};
