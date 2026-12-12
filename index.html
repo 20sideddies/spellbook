@@ -268,6 +268,22 @@ body:not(.at-home) #foot{display:none}
 .home .tile:not(.go){background:rgba(24,18,42,.74);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);border-color:rgba(224,180,92,.45)}
 .home .logo{text-shadow:0 2px 0 #000,0 0 22px rgba(14,11,22,.9),0 0 40px rgba(111,227,214,.3)}
 .home .tagline{text-shadow:0 1px 6px #000;color:var(--ink);opacity:.85}
+.seg{display:flex;align-self:center;border:1px solid var(--line);border-radius:99px;padding:3px;background:var(--sunk)}
+.seg button{border:0;background:none;color:var(--muted);font-weight:700;padding:7px 18px;border-radius:99px;cursor:pointer;min-height:38px}
+.seg button.on{background:var(--accent);color:var(--on-accent)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 6px;justify-content:safe center}
+.chip{flex:0 0 auto;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:99px;padding:7px 14px;font-weight:700;cursor:pointer;min-height:38px;display:flex;gap:7px;align-items:center}
+.chip small{color:var(--muted);font-weight:400;font-variant-numeric:tabular-nums}
+.chip.on{border-color:var(--accent);background:rgba(224,180,92,.16);color:var(--accent)}
+.gal{--gw:min(70vw,calc(52vh*0.716),320px);display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:8px calc(50% - var(--gw)/2) 10px;margin:0 -16px;scrollbar-width:none}
+.gal::-webkit-scrollbar{display:none}
+.gcard{flex:0 0 var(--gw);min-width:0;scroll-snap-align:center;display:flex;flex-direction:column;align-items:center;gap:8px}
+.gcard .pic{position:relative;width:100%;aspect-ratio:63/88;padding:0;border:0;background:none;cursor:pointer;border-radius:4.75% / 3.5%;box-shadow:0 14px 34px rgba(0,0,0,.55),0 0 26px rgba(111,227,214,.12)}
+.gcard .pic img{width:100%;height:100%;display:block;border-radius:4.75% / 3.5%}
+.gcard .qty{position:absolute;right:-6px;top:-8px;background:linear-gradient(180deg,#f0cf85,#c8963a);color:#1c1408;border-radius:99px;padding:2px 11px;font:800 17px var(--display);box-shadow:0 3px 8px rgba(0,0,0,.5)}
+.gname{font:600 17px/1.2 var(--display);text-align:center;overflow-wrap:anywhere}
+.gcard .q{display:flex;align-items:center;gap:10px;font-variant-numeric:tabular-nums}
+.gcard .q button{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-weight:700;font-size:18px;cursor:pointer}
 .ts{overflow:hidden}
 .ts-body{gap:8px;padding:8px;background:radial-gradient(110% 70% at 50% 100%,#2c2050,#0e0b16 70%)}
 .myside{flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:10px;min-height:0}
@@ -792,13 +808,40 @@ function viewDeck(){
       s.warn.map(w=>h("p",{class:"warnline",text:w})),
       h("div",null,h("p",{class:"note",text:"Mana curve (spells by mana value)"}),h("div",{class:"curve",role:"img","aria-label":"Mana curve: "+s.curve.map((n,i)=>n+" at "+(i===6?"6 or more":i)).join(", ")},s.curve.map((n,i)=>h("div",null,h("span",{text:n}),h("i",{style:"height:"+Math.round(n/max*60)+"px"}),h("span",{text:i===6?"6+":i}))))),
       h("div",{class:"row note"},"Color symbols in costs:",COLORS.filter(k=>s.pips[k]).map(k=>h("span",null,h("span",{class:"pip "+k,text:k})," "+s.pips[k])),COLORS.some(k=>s.pips[k])?null:"none")),
-    groups.length?groups.map(({g,es})=>h("section",null,h("h2",{class:"sect",text:g+" ("+es.reduce((n,e)=>n+e.q,0)+")"}),
+    ...deckCards(d,ed,groups)];
+}
+let deckMode=ls.get("sb.deckmode","pics"), deckCat="All";
+function deckCards(d,ed,groups){
+  const list=()=>groups.length?groups.map(({g,es})=>h("section",null,h("h2",{class:"sect",text:g+" ("+es.reduce((n,e)=>n+e.q,0)+")"}),
       es.map(e=>h("div",{class:"line"},
         ed?h("span",{class:"q"},h("button",{type:"button","aria-label":"One fewer "+e.c.name,text:"−",onclick:()=>{e.q--; if(e.q<1)d.cards.splice(d.cards.indexOf(e),1); saveDeck(d);render();}}),h("span",{text:e.q}),h("button",{type:"button","aria-label":"One more "+e.c.name,text:"+",onclick:()=>{e.q=Math.min(99,e.q+1);saveDeck(d);render();}}))
           :h("span",{class:"q"},h("span",{text:e.q})),
         e.c.img?h("img",{class:"thumb",src:small(e.c.img),alt:"",loading:"lazy"}):null,
         h("button",{class:"n fr"+frameOf(e.c),type:"button",text:e.c.name,onclick:()=>sheetDeckCard(d,e,ed)}),h("span",{class:"c"},pips(e.c.mana_cost))))))
-      :h("p",{class:"note",text:"No cards yet. Choose Add cards to search, or Paste a list."})];
+      :h("p",{class:"note",text:"No cards yet. Choose Add cards to search, or Paste a list."});
+  if(!d.cards.length)return [list()];
+  if(deckCat!=="All"&&!groups.some(x=>x.g===deckCat))deckCat="All";
+  const total=d.cards.reduce((n,e)=>n+e.q,0);
+  const chip=(label,n,on,fn)=>h("button",{class:"chip"+(on?" on":""),type:"button","aria-pressed":on?"true":"false",onclick:fn},label,h("small",{text:n}));
+  const head=[h("div",{class:"seg",role:"group","aria-label":"How to show the cards"},
+      h("button",{class:deckMode==="pics"?"on":"",type:"button","aria-pressed":String(deckMode==="pics"),text:"Pictures",onclick:()=>{deckMode="pics";ls.set("sb.deckmode",deckMode);render();}}),
+      h("button",{class:deckMode==="list"?"on":"",type:"button","aria-pressed":String(deckMode==="list"),text:"List",onclick:()=>{deckMode="list";ls.set("sb.deckmode",deckMode);render();}}))];
+  if(deckMode==="list")return [...head,list()];
+  const shown=groups.filter(x=>deckCat==="All"||x.g===deckCat).flatMap(x=>x.es);
+  const keep=fn=>()=>{const g=$("#gal"), sl=g?g.scrollLeft:0; fn(); saveDeck(d); render(); const g2=$("#gal"); if(g2)g2.scrollLeft=sl;};
+  const pos=h("span",{class:"note",text:"1 of "+shown.length});
+  const gal=h("div",{class:"gal",id:"gal",tabindex:"0","aria-label":"Cards in this deck. Swipe sideways to move through them."},shown.map(e=>h("div",{class:"gcard"},
+    h("button",{class:"pic",type:"button","aria-label":"Details for "+e.c.name,onclick:()=>sheetDeckCard(d,e,ed)},cardImg(e.c,false,true),h("span",{class:"qty",text:"\u00d7"+e.q})),
+    h("div",{class:"gname",text:e.c.name}),
+    ed?h("div",{class:"q"},h("button",{type:"button","aria-label":"One fewer "+e.c.name,text:"\u2212",onclick:keep(()=>{e.q--; if(e.q<1)d.cards.splice(d.cards.indexOf(e),1);})}),h("span",{text:e.q+" in deck"}),h("button",{type:"button","aria-label":"One more "+e.c.name,text:"+",onclick:keep(()=>{e.q=Math.min(99,e.q+1);})})):null)));
+  const stepW=()=>{const c=gal.querySelector(".gcard"); return c?c.offsetWidth+14:1;};
+  const go=n=>gal.scrollBy({left:n*stepW(),behavior:"smooth"});
+  let st=0; gal.addEventListener("scroll",()=>{clearTimeout(st);st=setTimeout(()=>{pos.textContent=Math.min(shown.length,Math.round(gal.scrollLeft/stepW())+1)+" of "+shown.length;},80);});
+  gal.addEventListener("keydown",e=>{if(e.key==="ArrowRight")go(1); if(e.key==="ArrowLeft")go(-1);});
+  return [...head,
+    h("div",{class:"chips"},chip("All",total,deckCat==="All",()=>{deckCat="All";render();}),groups.map(x=>chip(x.g==="Instants and sorceries"?"Spells":x.g==="Other spells"?"Other":x.g,x.es.reduce((n,e)=>n+e.q,0),deckCat===x.g,()=>{deckCat=x.g;render();}))),
+    gal,
+    h("div",{class:"row",style:"justify-content:center"},h("button",{class:"btn small",type:"button","aria-label":"Previous card",text:"\u2039",onclick:()=>go(-1)}),pos,h("button",{class:"btn small",type:"button","aria-label":"Next card",text:"\u203a",onclick:()=>go(1)}))];
 }
 function sheetDeckCard(d,e,ed){
   const mv=b=>()=>{const t=d.cards.find(x=>x!==e&&x.b===b&&x.c.name===e.c.name); if(t){t.q=Math.min(99,t.q+e.q);d.cards.splice(d.cards.indexOf(e),1);} else e.b=b; saveDeck(d);closeSheet();};
