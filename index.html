@@ -289,7 +289,7 @@ body:not(.at-home) #foot{display:none}
 .artin img{width:100%;height:100%;display:block}
 .artin i{position:absolute;display:block;border-radius:50%;transform:translate(-50%,-50%);mix-blend-mode:screen;pointer-events:none}
 .artin .fl{width:17%;aspect-ratio:1;background:radial-gradient(circle,rgba(255,220,140,.6),rgba(255,160,50,0) 62%);animation:flick2 .8s ease-in-out infinite alternate}
-.artin .mg{left:51%;top:43%;width:92%;aspect-ratio:1;background:radial-gradient(circle,rgba(111,227,214,.34),rgba(140,90,230,.16) 45%,rgba(140,90,230,0) 68%);animation:pulse2 5s ease-in-out infinite alternate}
+.artin .mg{left:50%;top:40%;width:92%;aspect-ratio:1;background:radial-gradient(circle,rgba(111,227,214,.34),rgba(140,90,230,.16) 45%,rgba(140,90,230,0) 68%);animation:pulse2 5s ease-in-out infinite alternate}
 @keyframes breathe{from{transform:translate(-50%,-50%) scale(1)}to{transform:translate(-50%,-51%) scale(1.045)}}
 @keyframes flick2{from{opacity:.55;transform:translate(-50%,-50%) scale(.9)}to{opacity:1;transform:translate(-50%,-52%) scale(1.08)}}
 @keyframes pulse2{from{opacity:.35}to{opacity:1}}
@@ -788,7 +788,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 12, 4:40 AM";
+const BUILD="Dec 12, 4:55 AM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
@@ -1055,9 +1055,9 @@ function viewHome(){
 }
 function artBox(tpl){ /* painted menu art, brought to life with glows; falls back to the drawn book */
   const box=h("div",{class:"art"}), drawn=()=>{box.replaceChildren(tpl&&tpl.content?tpl.content.cloneNode(true):"");box.classList.remove("paint");};
-  const im=h("img",{src:"art/menu.jpg",alt:"",draggable:"false"}); im.addEventListener("error",drawn);
+  const im=h("img",{src:"art/menu.jpg?2",alt:"",draggable:"false"}); im.addEventListener("error",drawn);
   box.classList.add("paint");
-  box.append(h("div",{class:"artin"},im,h("i",{class:"mg"}),h("i",{class:"fl",style:"left:9.1%;top:58%"}),h("i",{class:"fl",style:"left:14.7%;top:71.7%;width:11%;animation-delay:.3s"}),h("i",{class:"fl",style:"left:90.4%;top:60.8%;animation-delay:.55s"})));
+  box.append(h("div",{class:"artin"},im,h("i",{class:"mg"}),h("i",{class:"fl",style:"left:10%;top:28.5%"}),h("i",{class:"fl",style:"left:93%;top:39%;width:13%;animation-delay:.3s"}),h("i",{class:"fl",style:"left:97%;top:43%;width:11%;animation-delay:.55s"})));
   return box;
 }
 function motes(cv){ /* drifting motes of light behind the menu */
