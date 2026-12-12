@@ -704,6 +704,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
+const BUILD="Dec 12, 2:32 AM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
@@ -816,7 +817,10 @@ function viewHome(){
       tile("Decks","M8 3h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM4 7v12a2 2 0 0 0 2 2h9","decks"),
       tile("Cards","M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14zM20.5 20.5l-4.5-4.5","search"),
       tile("Friends","M8 11a3 3 0 1 0 0-6a3 3 0 0 0 0 6zM16.5 11a3 3 0 1 0 0-6a3 3 0 0 0 0 6zM2 20c0-3 2.7-5 6-5s6 2 6 5M15 15.2c3.6-.8 7 1.300 7 4.800","friends")),
-    h("button",{class:"about",type:"button",text:"About",onclick:()=>openSheet(h("h2",{text:"About Spellbook"}),h("p",{class:"note",text:$("#foot").textContent}))}))];
+    h("div",{class:"row",style:"justify-content:center;gap:4px"},
+      HOSTED?null:h("button",{class:"about",type:"button",text:"\u21bb Refresh",onclick:()=>{location.replace(location.pathname+"?v="+Date.now());}}),
+      h("button",{class:"about",type:"button",text:"About",onclick:()=>openSheet(h("h2",{text:"About Spellbook"}),h("p",{class:"note",text:$("#foot").textContent}),h("p",{class:"note",text:"Version: "+BUILD}))}),
+      h("span",{class:"about",style:"text-decoration:none;cursor:default",text:BUILD})))];
 }
 function artBox(tpl){ /* painted menu art, brought to life with glows; falls back to the drawn book */
   const box=h("div",{class:"art"}), drawn=()=>{box.replaceChildren(tpl&&tpl.content?tpl.content.cloneNode(true):"");box.classList.remove("paint");};
