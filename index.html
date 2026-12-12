@@ -303,6 +303,7 @@ body:not(.at-home) #foot{display:none}
 .ts .ts-body{background:linear-gradient(rgba(14,11,22,.42),rgba(14,11,22,.42)),url(art/table.jpg) center/cover no-repeat,#0e0b16}
 .back{background:#1a1230 url(art/back.jpg) center/100% 100% no-repeat;border:0;box-shadow:0 0 0 1px rgba(246,220,154,.5);color:#fff;font:800 15px var(--display);text-shadow:0 0 4px #000,0 0 8px #000,0 1px 2px #000}
 .zb .back{font-size:12px;border-width:0}
+.fix{border-top:1px solid var(--line);padding:10px 0;display:flex;flex-direction:column;gap:6px}
 .ts{overflow:hidden}
 .ts-body{gap:8px;padding:8px;background:radial-gradient(110% 70% at 50% 100%,#2c2050,#0e0b16 70%)}
 .myside{flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:10px;min-height:0}
@@ -610,7 +611,7 @@ const money=n=>"$"+n.toFixed(2);
 
 /* ---------- state ---------- */
 const decks=new Map(); const cache=new Map();
-let myName=ls.get("sb.name",""), game=null, activeDeck=ls.get("sb.active",null), results=null, searching=false, lastQuery="";
+let myName=ls.get("sb.name",""), game=null, activeDeck=ls.get("sb.active",null), results=null, lastQuery="";
 let linkDeck=null, linkState="";
 let table=null, seats=[], peer=null, hostConn=null, conns=[], remote={};
 const mine=d=>d.where==="local";
@@ -640,14 +641,38 @@ async function fetchCards(keys){ /* keys: card names or Scryfall ids */
   return got;
 }
 const netError=()=>HOSTED?"The card lookup didn't come back. Try again in a moment.":"Couldn't reach the Scryfall card database. Check your internet connection and try again.";
-async function runSearch(q){
-  q=q.trim(); if(!q||searching)return; lastQuery=q; searching=true; results={q,cards:[],note:HOSTED?"Looking up cards\u2026":"Searching Scryfall\u2026"}; render();
-  try{ if(HOSTED){const cs=await askCards("Find up to 12 real cards that best match this search. It may be a card name, part of a name, or a description of what the player wants: "+JSON.stringify(q.slice(0,200))); results={q,cards:cs,note:cs.length?"":"No cards matched. Try a different name."}; searching=false; render(); return;}
-    const j=await sf("/cards/search?order=edhrec&q="+encodeURIComponent(q));
-    const cards=(j.data||[]).map(fromScryfall).filter(Boolean); cards.forEach(remember);
-    results={q,cards:cards.slice(0,60),note:!cards.length?"No cards matched. Check the spelling, or try fewer words.":(j.total_cards>60?"Showing the 60 most played of "+j.total_cards+" matches. Add more words to narrow it down.":"")};
-  }catch(e){results={q,cards:[],note:netError()};}
-  searching=false; render();
+let searchSeq=0;
+async function runSearch(q,typing){
+  q=q.trim(); lastQuery=q; const id=++searchSeq;
+  if(q.length<2){results=null;drawResults();return;}
+  if(!typing||!results){results={q,cards:results?results.cards:[],note:HOSTED?"Looking up cards…":"Searching…"};drawResults();}
+  try{
+    if(HOSTED){const cs=await askCards("Find up to 12 real cards that best match this search. It may be a card name, part of a name, or a description of what the player wants: "+JSON.stringify(q.slice(0,200))); if(id!==searchSeq)return; results={q,cards:cs,note:cs.length?"":"No cards matched. Try a different name."};}
+    else{const j=await sf("/cards/search?order=edhrec&q="+encodeURIComponent(q)); if(id!==searchSeq)return;
+      const cards=(j.data||[]).map(fromScryfall).filter(Boolean); cards.forEach(remember);
+      results={q,cards:cards.slice(0,60),note:!cards.length?"No cards match “"+q+"” yet. Keep typing, or check the spelling.":(j.total_cards>60?"Showing the 60 most played of "+j.total_cards+" matches. Keep typing to narrow it down.":"")};}
+  }catch(e){ if(id!==searchSeq)return; results={q,cards:[],note:netError()}; }
+  drawResults();
+}
+function resultNodes(){
+  if(!results)return [h("p",{class:"note center",text:HOSTED?"The first search asks your permission to use Claude.":"Start typing a card name and matches appear as you go."})];
+  return [results.note?h("p",{class:"note center",text:results.note}):null,
+    h("div",{class:"grid"},results.cards.map(c=>h("div",{class:"cell"},
+      h("button",{class:"pic",type:"button","aria-label":"Details for "+c.name,onclick:()=>openSheet(bigCard(c),h("div",{class:"acts"},act("Add to deck",()=>addTo(c),true),act("Add to sideboard",()=>addTo(c,"side"))))},cardImg(c,false,true)),
+      act("Add",()=>addTo(c),true))))].filter(Boolean);
+}
+function drawResults(){const el=$("#sres"); if(el&&route.v==="search")el.replaceChildren(...resultNodes());}
+async function sfOne(path){ /* one Scryfall object, or null when there is none */
+  const wait=Math.max(0,nextCall-Date.now()); nextCall=Date.now()+wait+120; if(wait)await new Promise(r=>setTimeout(r,wait));
+  const r=await fetch("https://api.scryfall.com"+path,{headers:{Accept:"application/json"}}); if(r.status===404)return null; if(!r.ok)throw new Error("Scryfall answered "+r.status); return r.json();
+}
+async function closest(name){ /* up to three real card names closest to a misspelled one */
+  const out=[]; const add=n=>{ if(n&&!out.some(x=>x.toLowerCase()===n.toLowerCase()))out.push(n); };
+  const f=await sfOne("/cards/named?fuzzy="+encodeURIComponent(name)); if(f&&f.name){const c=fromScryfall(f); if(c){remember(c);add(c.name);}}
+  const sure=out.length>0;
+  const a=await sfOne("/cards/autocomplete?q="+encodeURIComponent(name)); if(a&&Array.isArray(a.data))a.data.slice(0,4).forEach(n=>add(str(n,90)));
+  if(out.length<3){const words=name.split(/\s+/).filter(w=>w.length>2); if(words.length){const k=await sfOne("/cards/autocomplete?q="+encodeURIComponent(words.sort((x,y)=>y.length-x.length)[0])); if(k&&Array.isArray(k.data))k.data.slice(0,4).forEach(n=>add(str(n,90)));}}
+  return {names:out.slice(0,3),sure};
 }
 async function hydrate(d){ /* fill in pictures for cards that only have text */
   if(d.hyd||HOSTED)return; d.hyd=true;
@@ -719,14 +744,30 @@ function addCard(d,c,b){b=b||"main"; const e=d.cards.find(e=>e.b===b&&e.c.name==
 function targetDeck(){let d=decks.get(activeDeck); if(!d||!mine(d)){d=[...decks.values()].filter(mine).sort((a,b)=>b.updated-a.updated)[0]||newDeck();} activeDeck=d.id; ls.set("sb.active",d.id); return d;}
 function deleteDeck(d){decks.delete(d.id); saveLocal(); location.hash="decks";}
 function copyDeck(d){const c=newDeck(d.name.replace(/^Example: /,"")+(d.where==="link"?"":" (copy)"),JSON.parse(JSON.stringify(d.cards)));c.format=d.format;saveDeck(c);location.hash="deck-"+c.id;}
+function addRows(d,rows){let n=0; const missing=[];
+  for(const r of rows){const c=cache.get(r.name.toLowerCase()); if(!c){missing.push(r);continue;} const e=d.cards.find(e=>e.b===r.b&&e.c.name===c.name); if(e)e.q=Math.min(99,e.q+r.q); else d.cards.push({q:Math.min(99,r.q),b:r.b,c}); n+=r.q;}
+  saveDeck(d); return {n,missing};}
 async function importList(d,text,status){
   const rows=parseList(text); if(!rows.length){status.textContent="No card lines found. Use lines like: 4 Lightning Bolt";return;}
   const need=[...new Set(rows.map(r=>r.name).filter(n=>!cache.has(n.toLowerCase())))];
   status.textContent="Looking up "+need.length+" card"+(need.length===1?"":"s")+"…";
   try{await fetchCards(need);}catch(e){status.textContent=netError();return;}
-  const missing=[]; let n=0;
-  for(const r of rows){const c=cache.get(r.name.toLowerCase()); if(!c){missing.push(r.name);continue;} const e=d.cards.find(e=>e.b===r.b&&e.c.name===c.name); if(e)e.q=Math.min(99,e.q+r.q); else d.cards.push({q:Math.min(99,r.q),b:r.b,c}); n+=r.q;}
-  saveDeck(d); closeSheet(); toast("Added "+n+" card"+(n===1?"":"s")+"."+(missing.length?" Couldn't find: "+missing.slice(0,6).join(", ")+(missing.length>6?" and more.":"."):""));
+  const {n,missing}=addRows(d,rows);
+  if(!missing.length||HOSTED){closeSheet(); toast("Added "+n+" card"+(n===1?"":"s")+"."+(missing.length?" Couldn't find: "+missing.slice(0,6).map(r=>r.name).join(", ")+".":"")); return;}
+  /* some lines didn't match a card: look for the closest real cards and let the player choose */
+  const todo=missing.slice(0,30), picks=new Map();
+  for(let i=0;i<todo.length;i++){status.textContent="Added "+n+". Finding the closest match for "+(i+1)+" of "+todo.length+" unknown line"+(todo.length===1?"":"s")+"…";
+    try{todo[i].sug=await closest(todo[i].name);}catch(e){todo[i].sug={names:[],sure:false};}
+    if(todo[i].sug.sure)picks.set(todo[i],todo[i].sug.names[0]);}
+  const draw=()=>openSheet(h("h2",{text:"Check these "+todo.length+" line"+(todo.length===1?"":"s")}),
+    h("p",{class:"note",text:"Added "+n+" card"+(n===1?"":"s")+" already. These lines didn't match a card exactly. Tap the card you meant, or leave a line unpicked to skip it."}),
+    todo.map(r=>h("div",{class:"fix"},h("div",null,h("b",{text:r.q+" × "+r.name}),h("span",{class:"note",text:r.sug.names.length?(r.sug.sure?" — closest match picked":" — no exact match, closest cards:"):" — nothing close found"})),
+      h("div",{class:"chips",style:"justify-content:flex-start"},r.sug.names.map(nm=>h("button",{class:"chip"+(picks.get(r)===nm?" on":""),type:"button","aria-pressed":String(picks.get(r)===nm),text:nm,onclick:()=>{ if(picks.get(r)===nm)picks.delete(r); else picks.set(r,nm); draw(); }}))))),
+    h("button",{class:"btn primary",type:"button",text:"Add the picked cards ("+picks.size+")",disabled:!picks.size,onclick:async e=>{e.target.disabled=true;
+      const want=[...picks].map(([r,nm])=>({q:r.q,b:r.b,name:nm}));
+      try{await fetchCards([...new Set(want.map(w=>w.name).filter(x=>!cache.has(x.toLowerCase())))]);}catch(err){toast(netError());e.target.disabled=false;return;}
+      const res=addRows(d,want); closeSheet(); toast("Added "+res.n+" more card"+(res.n===1?"":"s")+"."); }}));
+  draw();
 }
 async function shareDeck(d){
   const url=location.href.split("#")[0]+"#d="+encodeDeck(d);
@@ -877,18 +918,18 @@ function sheetImport(d){const st=h("p",{class:"note",text:"One card per line, li
   openSheet(h("h2",{text:"Paste a deck list"}),st,h("textarea",{class:"field",id:"importbox",placeholder:"4 Lightning Bolt\n20 Mountain\n\nSideboard\n2 Smash to Smithereens"}),act("Add these cards",e=>{e.target.disabled=true;importList(d,$("#importbox").value,st).finally(()=>{e.target.disabled=false;});},true));}
 function sheetDelete(d){openSheet(h("h2",{text:"Delete "+d.name+"?"}),h("p",{class:"note",text:"This can't be undone."}),act("Delete deck",()=>{$("#sheet").classList.remove("open");deleteDeck(d);},true));}
 function addTo(c,b){const t=targetDeck();addCard(t,c,b);toast(c.name+" added to "+(b==="side"?"the sideboard of ":"")+t.name+".");}
+let typeT=0;
 function viewSearch(){
   const my=[...decks.values()].filter(mine).sort((a,b)=>b.updated-a.updated); const d=decks.get(activeDeck);
   return [pageHead("Cards"),
-    h("p",{class:"lead",text:HOSTED?"Preview inside Claude: type a card name or describe what you want. Cards are drawn from Claude's memory here; the hosted app shows the real printed cards.":"Search every Magic card by name. Scryfall filters work too, like t:goblin c:r mv<=2."}),
-    h("form",{class:"row",onsubmit:e=>{e.preventDefault();runSearch($("#q").value);}},h("input",{class:"field",id:"q",style:"flex:1",type:"search",placeholder:"Card name","aria-label":"Search cards",value:lastQuery,oninput:e=>{lastQuery=e.target.value;}}),h("button",{class:"btn primary",type:"submit",disabled:searching,text:searching?"Searching…":"Search"})),
-    h("div",{class:"row"},h("label",{class:"note",for:"addto",text:"Add to"}),h("select",{class:"field",id:"addto",onchange:e=>{if(e.target.value==="new"){newDeck();render();}else{activeDeck=e.target.value;ls.set("sb.active",activeDeck);}}},
+    HOSTED?h("p",{class:"lead center"},"This is the preview inside Claude, where card lookups use Claude. The real app searches the full card database with pictures: ",h("a",{href:"https://20sideddies.github.io/spellbook/",style:"color:var(--accent)",text:"open Spellbook"}),"."):null,
+    h("form",{class:"row",onsubmit:e=>{e.preventDefault();clearTimeout(typeT);runSearch($("#q").value);}},
+      h("input",{class:"field",id:"q",style:"flex:1;font-size:18px",type:"search",autocomplete:"off",autocapitalize:"off",spellcheck:"false",placeholder:"Type a card name","aria-label":"Search cards",value:lastQuery,
+        oninput:e=>{lastQuery=e.target.value; if(HOSTED)return; clearTimeout(typeT); const v=e.target.value; typeT=setTimeout(()=>runSearch(v,true),320);}}),
+      HOSTED?h("button",{class:"btn primary",type:"submit",text:"Search"}):null),
+    h("div",{class:"row",style:"justify-content:center"},h("label",{class:"note",for:"addto",text:"Add to"}),h("select",{class:"field",id:"addto",onchange:e=>{if(e.target.value==="new"){newDeck();render();}else{activeDeck=e.target.value;ls.set("sb.active",activeDeck);}}},
       my.map(x=>h("option",{value:x.id,selected:d&&x.id===d.id,text:x.name})),h("option",{value:"new",selected:!my.length,text:"A new deck"}))),
-    results&&results.note?h("p",{class:"note",text:results.note}):null,
-    results?h("div",{class:"grid"},results.cards.map(c=>h("div",{class:"cell"},
-        h("button",{class:"pic",type:"button","aria-label":"Details for "+c.name,onclick:()=>openSheet(bigCard(c),h("div",{class:"acts"},act("Add to deck",()=>addTo(c),true),act("Add to sideboard",()=>addTo(c,"side"))))},cardImg(c,false,true)),
-        act("Add",()=>addTo(c),true))))
-      :h("p",{class:"note",text:HOSTED?"The first search asks your permission to use Claude.":"Card data, prices and pictures come live from Scryfall."})];
+    h("div",{class:"stack",id:"sres","aria-live":"polite"},resultNodes())];
 }
 
 /* ---------- playtest ---------- */
