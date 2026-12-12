@@ -722,7 +722,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 12, 3:05 AM";
+const BUILD="Dec 12, 3:15 AM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
@@ -788,6 +788,11 @@ function sfx(name){
     case "turn": [523.25,659.25,783.99,1046.5].forEach((f,i)=>tone(f,t+i*.085,.8,"sine",.1,AU.delay)); break;
     case "shuffle": for(let i=0;i<7;i++)hiss(t+i*.045,.05,.16,1500+Math.random()*1800,1.4); break;
     case "life": tone(392,t,.12,"sine",.12); break;
+    case "click": tone(1250,t,.045,"sine",.09,null,760); hiss(t,.02,.05,4200,2); break;
+    case "flip": hiss(t,.05,.2,2300,1.3); tone(700,t,.05,"triangle",.07,null,980); break;
+    case "peek": tone(660,t,.22,"sine",.07,AU.delay,990); hiss(t,.07,.1,3200,1.5); break;
+    case "pick": hiss(t,.14,.22,1500,.8); tone(300,t,.14,"sine",.1,null,520); break;
+    case "drop": tone(240,t,.1,"sine",.12,null,160); break;
     case "open": tone(293.66,t,.9,"sine",.08,AU.delay); tone(440,t+.1,.9,"sine",.07,AU.delay); tone(587.33,t+.2,1,"sine",.06,AU.delay); break;
   }}catch(e){}
 }
@@ -803,6 +808,8 @@ function setMusic(on){AU.mus=!!on; ls.set("sb.music",AU.mus); clearInterval(AU.t
   if(on){musicTick(); AU.timer=setInterval(musicTick,4200);} }
 function setSfx(on){AU.sfx=!!on; ls.set("sb.sfx",AU.sfx); if(on)sfx("open");}
 document.addEventListener("pointerdown",()=>{ if(AU.mus&&!AU.timer)setMusic(true); },{passive:true});
+document.addEventListener("click",e=>{const b=e.target.closest?e.target.closest("button,a,summary"):null; if(b&&!b.closest(".pc")&&!b.classList.contains("tile"))sfx("click");},true);
+document.addEventListener("change",e=>{ if(e.target.tagName==="SELECT")sfx("click"); },true);
 document.addEventListener("visibilitychange",()=>{ if(!AU.ctx)return; if(document.hidden)AU.ctx.suspend().catch(()=>{}); else if(AU.mus||AU.sfx)AU.ctx.resume().catch(()=>{}); });
 const soundRow=again=>h("div",{class:"acts"},act("Sound effects: "+(AU.sfx?"On":"Off"),()=>{setSfx(!AU.sfx);again();}),act("Music: "+(AU.mus?"On":"Off"),()=>{setMusic(!AU.mus);again();}));
 
@@ -975,7 +982,7 @@ function deckCards(d,ed,groups){
     ed?h("div",{class:"q"},h("button",{type:"button","aria-label":"One fewer "+e.c.name,text:"\u2212",onclick:keep(()=>{e.q--; if(e.q<1)d.cards.splice(d.cards.indexOf(e),1);})}),h("span",{text:e.q+" in deck"}),h("button",{type:"button","aria-label":"One more "+e.c.name,text:"+",onclick:keep(()=>{e.q=Math.min(99,e.q+1);})})):null)));
   const stepW=()=>{const c=gal.querySelector(".gcard"); return c?c.offsetWidth+14:1;};
   const go=n=>gal.scrollBy({left:n*stepW(),behavior:"smooth"});
-  let st=0; gal.addEventListener("scroll",()=>{clearTimeout(st);st=setTimeout(()=>{pos.textContent=Math.min(shown.length,Math.round(gal.scrollLeft/stepW())+1)+" of "+shown.length;},80);});
+  let st=0; gal.addEventListener("scroll",()=>{clearTimeout(st);st=setTimeout(()=>{const t=Math.min(shown.length,Math.round(gal.scrollLeft/stepW())+1)+" of "+shown.length; if(t!==pos.textContent){sfx("flip");pos.textContent=t;}},60);});
   gal.addEventListener("keydown",e=>{if(e.key==="ArrowRight")go(1); if(e.key==="ArrowLeft")go(-1);});
   return [...head,
     h("div",{class:"chips"},chip("All",total,deckCat==="All",()=>{deckCat="All";render();}),groups.map(x=>chip(x.g==="Instants and sorceries"?"Spells":x.g==="Other spells"?"Other":x.g,x.es.reduce((n,e)=>n+e.q,0),deckCat===x.g,()=>{deckCat=x.g;render();}))),
@@ -1031,7 +1038,7 @@ function showPeek(c,hand){hidePeek(); peekEl=h("div",{class:"peek"+(hand?" hp":"
 function hidePeek(){ if(peekEl){peekEl.remove();peekEl=null;} }
 function peekHold(el,c){ /* press and hold to see the card big; let go to put it away */
   let t=0,sx=0,sy=0; const stop=()=>{clearTimeout(t); if(peekEl){hidePeek();el.dataset.pk="1";setTimeout(()=>{delete el.dataset.pk;},400);}};
-  el.addEventListener("pointerdown",e=>{ if(e.button)return; sx=e.clientX;sy=e.clientY; clearTimeout(t); t=setTimeout(()=>showPeek(c),300); });
+  el.addEventListener("pointerdown",e=>{ if(e.button)return; sx=e.clientX;sy=e.clientY; clearTimeout(t); t=setTimeout(()=>{sfx("peek");showPeek(c);},300); });
   el.addEventListener("pointermove",e=>{ if(!peekEl&&Math.abs(e.clientX-sx)+Math.abs(e.clientY-sy)>12)clearTimeout(t); });
   for(const k of ["pointerup","pointercancel","pointerleave"])el.addEventListener(k,stop);
   el.addEventListener("contextmenu",e=>e.preventDefault());
@@ -1041,15 +1048,15 @@ function handCard(g,x,i){const el=pc(x,e=>{ if(e&&e.detail===0)openViewer(g.hand
 function fanCtl(fan,g){
   let pid=null,sx=0,sy=0,cur=-1,ghost=null,hold=0,peeking=false,moved=false,tapT=0,tapI=-1;
   const cards=()=>[...fan.querySelectorAll(".pc")];
-  const setCur=i=>{ if(i===cur||!g.hand[i])return; cur=i; cards().forEach((c,k)=>c.classList.toggle("up",peeking&&k===i)); if(peeking)showPeek(g.hand[i].c,true); };
+  const setCur=i=>{ if(i===cur||!g.hand[i])return; sfx(cur<0?"peek":"flip"); cur=i; cards().forEach((c,k)=>c.classList.toggle("up",peeking&&k===i)); if(peeking)showPeek(g.hand[i].c,true); };
   const under=e=>{const r=fan.getBoundingClientRect(), y=Math.min(Math.max(e.clientY,r.top+14),Math.min(r.bottom,window.innerHeight)-6), t=document.elementFromPoint(e.clientX,y), el=t&&t.closest?t.closest(".fan .pc"):null; return el?Number(el.dataset.i):-1;};
   const startPeek=e=>{clearTimeout(hold); clearTimeout(tapT); tapT=0; peeking=true; const i=e?under(e):cur, k=i>=0?i:cur; cur=-1; setCur(k);};
   const place=e=>{ghost.style.left=e.clientX+"px";ghost.style.top=e.clientY+"px"; const b=$(".bar"), over=b&&e.clientY<b.getBoundingClientRect().top, body=$(".ts-body"); if(body)body.classList.toggle("over",!!over); return over;};
-  const begin=e=>{ if(ghost||pid==null||!g.hand[cur])return; clearTimeout(hold); clearTimeout(tapT); tapT=0; hidePeek(); peeking=false; const el=cards()[cur]; cards().forEach(c=>c.classList.remove("up")); dragging=true;
+  const begin=e=>{ if(ghost||pid==null||!g.hand[cur])return; clearTimeout(hold); clearTimeout(tapT); tapT=0; hidePeek(); peeking=false; sfx("pick"); const el=cards()[cur]; cards().forEach(c=>c.classList.remove("up")); dragging=true;
     const r=el.getBoundingClientRect(), w=el.offsetWidth; ghost=h("div",{class:"ghost",style:"width:"+w+"px;height:"+Math.round(w*1.397)+"px"},cardImg(g.hand[cur].c,true)); document.body.append(ghost);
     el.style.opacity=".3"; const body=$(".ts-body"); if(body)body.classList.add("drop"); place(e); };
   const end=(e,cancel)=>{ if(pid==null)return; clearTimeout(hold); pid=null;
-    if(ghost){const over=!cancel&&place(e), x=g.hand[cur], el=cards()[cur]; ghost.remove(); ghost=null; dragging=false; if(el)el.style.opacity=""; const body=$(".ts-body"); if(body)body.classList.remove("drop","over"); if(over&&x)tryPlay(x,"hand"); return;}
+    if(ghost){const over=!cancel&&place(e), x=g.hand[cur], el=cards()[cur]; ghost.remove(); ghost=null; dragging=false; if(el)el.style.opacity=""; const body=$(".ts-body"); if(body)body.classList.remove("drop","over"); if(over&&x)tryPlay(x,"hand"); else sfx("drop"); return;}
     if(peeking){peeking=false; hidePeek(); cards().forEach(c=>c.classList.remove("up")); return;}
     if(cancel||moved||!g.hand[cur])return;
     if(tapT&&tapI===cur){clearTimeout(tapT);tapT=0;tryPlay(g.hand[cur],"hand");}
@@ -1080,7 +1087,7 @@ function openViewer(list,idx,zone,note,actsFn){
   const acts=h("div",{class:"acts"}), info=h("div",{class:"stack"}), GAP=12;
   const sc=h("div",{class:"vw",tabindex:"0","aria-label":"Card viewer"},list.map(x=>h("div",null,h("div",{class:"bigc"},cardImg(x.c,false,true)))));
   let cur=-1;
-  const show=i=>{i=Math.max(0,Math.min(list.length-1,i)); if(i===cur)return; cur=i; const x=list[i];
+  const show=i=>{i=Math.max(0,Math.min(list.length-1,i)); if(i===cur)return; if(cur>=0)sfx("flip"); cur=i; const x=list[i];
     info.replaceChildren(...[list.length>1?h("p",{class:"note center",text:(i+1)+" of "+list.length+": "+(x.q?x.q+" \u00d7 ":"")+x.c.name}):null,note?h("p",{class:"note",text:note}):null,h("details",null,h("summary",{class:"note",text:"Card text"}),cardFace(x.c))].filter(Boolean));
     acts.replaceChildren(...(actsFn?actsFn(x):cardActions(x,zone)).filter(Boolean));};
   const go=i=>{sc.scrollTo({left:i*(sc.clientWidth+GAP),behavior:"smooth"});show(i);};
