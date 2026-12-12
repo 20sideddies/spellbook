@@ -329,6 +329,12 @@ body:not(.at-home) #foot{display:none}
 #sheet .chips{flex:0 0 auto;flex-wrap:wrap;overflow:visible}
 #sheet .acts,#sheet .vol,#sheet h3,#sheet details{flex:0 0 auto}
 #nexttrack{position:fixed;right:12px;top:calc(var(--topgap) + 52px);z-index:35;width:38px;height:38px;border-radius:50%;border:1px solid rgba(246,220,154,.35);background:rgba(14,11,22,.5);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);color:#f6dc9a;font:700 15px var(--body);cursor:pointer;padding:0;letter-spacing:-1px}
+.gear.inl{position:static;justify-self:end;width:38px;height:38px;margin-right:46px}
+.qrow{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:14px;font-variant-numeric:tabular-nums}
+.qrow button{width:48px;height:48px;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-weight:700;font-size:24px;cursor:pointer}
+.qrow b{min-width:120px;text-align:center}
+.combo{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.combo b{font-size:15px}.combo .btn{align-self:flex-start}
 .seg{max-width:100%}
 .seg button{padding:7px 12px}
 .chips .field{min-height:38px;padding:5px 9px;border-radius:99px;flex:0 0 auto;min-width:118px}
@@ -692,6 +698,113 @@ function buildQuery(text,mode,colors,mv){ /* turn the search box and filters int
   if(mv==="1")parts.push("mv<=1"); else if(mv==="6")parts.push("mv>=6"); else if(mv)parts.push("mv="+mv);
   return parts.join(" ");
 }
+const COMBOS=[
+[["Exquisite Blood","Sanguine Bond"],"Endless life drain: any life gain or loss drains the table."],
+[["Exquisite Blood","Vito, Thorn of the Dusk Rose"],"Endless life drain."],
+[["Exquisite Blood","Marauding Blight-Priest"],"Endless life drain."],
+[["Bloodthirsty Conqueror","Sanguine Bond"],"Endless life drain."],
+[["Bloodthirsty Conqueror","Vito, Thorn of the Dusk Rose"],"Endless life drain."],
+[["Splinter Twin","Deceiver Exarch"],"Endless hasty creature tokens."],
+[["Splinter Twin","Pestermite"],"Endless hasty creature tokens."],
+[["Kiki-Jiki, Mirror Breaker","Zealous Conscripts"],"Endless hasty creature tokens."],
+[["Kiki-Jiki, Mirror Breaker","Felidar Guardian"],"Endless hasty creature tokens."],
+[["Kiki-Jiki, Mirror Breaker","Deceiver Exarch"],"Endless hasty creature tokens."],
+[["Kiki-Jiki, Mirror Breaker","Pestermite"],"Endless hasty creature tokens."],
+[["Saheeli Rai","Felidar Guardian"],"Endless hasty creature tokens."],
+[["Dualcaster Mage","Twinflame"],"Endless hasty creature tokens."],
+[["Dualcaster Mage","Heat Shimmer"],"Endless hasty creature tokens."],
+[["Thassa's Oracle","Demonic Consultation"],"Exile your library and win on the spot."],
+[["Thassa's Oracle","Tainted Pact"],"Exile your library and win on the spot (needs no repeated card names)."],
+[["Laboratory Maniac","Demonic Consultation"],"Exile your library, then draw a card to win."],
+[["Isochron Scepter","Dramatic Reversal"],"Endless mana and untaps, if your other mana rocks and creatures make 3 or more."],
+[["Mikaeus, the Unhallowed","Triskelion"],"Endless damage."],
+[["Mikaeus, the Unhallowed","Walking Ballista"],"Endless damage."],
+[["Heliod, Sun-Crowned","Walking Ballista"],"Endless damage."],
+[["Niv-Mizzet, Parun","Curiosity"],"Draw and deal damage in a loop until your library runs low."],
+[["Niv-Mizzet, the Firemind","Curiosity"],"Draw and deal damage in a loop until your library runs low."],
+[["Deadeye Navigator","Peregrine Drake"],"Endless mana."],
+[["Deadeye Navigator","Palinchron"],"Endless mana."],
+[["Basalt Monolith","Rings of Brighthearth"],"Endless colorless mana."],
+[["Basalt Monolith","Power Artifact"],"Endless colorless mana."],
+[["Grim Monolith","Power Artifact"],"Endless colorless mana."],
+[["Metalworker","Staff of Domination"],"Endless mana, life and cards, with three artifacts in hand."],
+[["Pili-Pala","Grand Architect"],"Endless mana of any color."],
+[["Devoted Druid","Vizier of Remedies"],"Endless green mana."],
+[["Devoted Druid","Swift Reconfiguration"],"Endless green mana."],
+[["Ashaya, Soul of the Wild","Quirion Ranger"],"Endless green mana."],
+[["Selvala, Heart of the Wilds","Umbral Mantle"],"Endless mana and a huge Selvala, with a big enough creature."],
+[["Sanctum Weaver","Freed from the Real"],"Endless mana, with three or more enchantments."],
+[["Sanctum Weaver","Pemmin's Aura"],"Endless mana, with three or more enchantments."],
+[["Food Chain","Eternal Scourge"],"Endless mana for creature spells."],
+[["Food Chain","Misthollow Griffin"],"Endless mana for creature spells."],
+[["Food Chain","Squee, the Immortal"],"Endless mana for creature spells."],
+[["Dockside Extortionist","Temur Sabertooth"],"Endless mana, when opponents have enough artifacts and enchantments."],
+[["Auriok Salvagers","Lion's Eye Diamond"],"Endless mana."],
+[["Earthcraft","Squirrel Nest"],"Endless squirrel tokens."],
+[["Scurry Oak","Ivy Lane Denizen"],"Endless squirrel tokens."],
+[["Presence of Gond","Midnight Guard"],"Endless elf tokens."],
+[["Polyraptor","Marauding Raptor"],"Endless dinosaur tokens (it can't be stopped, so have a way to win)."],
+[["Sword of the Meek","Thopter Foundry"],"A thopter and a life for every one mana you spend."],
+[["Painter's Servant","Grindstone"],"Mill an opponent's whole library."],
+[["Helm of Obedience","Rest in Peace"],"Exile an opponent's whole library."],
+[["Helm of Obedience","Leyline of the Void"],"Exile an opponent's whole library."],
+[["Bloodchief Ascension","Mindcrank"],"Endless life loss and milling once the Ascension is active."],
+[["Duskmantle Guildmage","Mindcrank"],"Endless life loss and milling."],
+[["Professor Onyx","Chain of Smog"],"Drain the table for as much as you like."],
+[["Witherbloom Apprentice","Chain of Smog"],"Drain the table for as much as you like."],
+[["Worldgorger Dragon","Animate Dead"],"Endless mana and enter-the-battlefield triggers (needs an outlet or the game is a draw)."],
+[["Leonin Relic-Warder","Animate Dead"],"Endless enter and leave triggers."],
+[["Cephalid Illusionist","Nomads en-Kor"],"Put your whole library into your graveyard."],
+[["Godo, Bandit Warlord","Helm of the Host"],"Endless combat steps."],
+[["Combat Celebrant","Helm of the Host"],"Endless combat steps."],
+[["Aggravated Assault","Sword of Feast and Famine"],"Endless combat steps, with five lands."],
+[["Aggravated Assault","Bear Umbra"],"Endless combat steps, with five lands."],
+[["Aggravated Assault","Savage Ventmaw"],"Endless combat steps."],
+[["Hellkite Charger","Sword of Feast and Famine"],"Endless combat steps, with seven lands."],
+[["Hellkite Charger","Bear Umbra"],"Endless combat steps, with seven lands."],
+[["Time Sieve","Thopter Assembly"],"Endless extra turns."],
+[["Mind Over Matter","Temple Bell"],"Draw your whole deck (and everyone else's)."],
+[["Archangel of Thune","Spike Feeder"],"Endless life and +1/+1 counters."],
+[["Knight of the Reliquary","Retreat to Coralhelm"],"Fetch every land you need and grow a huge Knight."],
+[["Vampire Hexmage","Dark Depths"],"A 20/20 flying indestructible token right away."],
+[["Thespian's Stage","Dark Depths"],"A 20/20 flying indestructible token right away."],
+[["Narset, Parter of Veils","Windfall"],"Opponents discard their hands and draw almost nothing."],
+[["Notion Thief","Windfall"],"You draw everyone's cards; opponents are left with none."],
+[["Knowledge Pool","Teferi, Mage of Zhalfir"],"Opponents can't cast spells."],
+[["Kitchen Finks","Vizier of Remedies","Viscera Seer"],"Endless life and scrying."],
+[["Kitchen Finks","Melira, Sylvok Outcast","Viscera Seer"],"Endless life and scrying."],
+[["Karmic Guide","Reveillark","Viscera Seer"],"Endless death and enter triggers."],
+[["Gravecrawler","Phyrexian Altar","Blood Artist"],"Endless drain, with another Zombie in play."],
+[["Reassembling Skeleton","Phyrexian Altar","Pitiless Plunderer"],"Endless death triggers and sacrifices."],
+[["Nim Deathmantle","Ashnod's Altar","Grave Titan"],"Endless zombies and mana."],
+[["Peregrine Drake","Ghostly Flicker","Archaeomancer"],"Endless mana."],
+[["Enduring Renewal","Goblin Bombardment","Memnite"],"Endless damage."],
+[["Underworld Breach","Brain Freeze","Lion's Eye Diamond"],"Mill every opponent's library."],
+[["Aetherflux Reservoir","Bolas's Citadel","Sensei's Divining Top"],"Play your whole deck and fire the Reservoir at everyone."]];
+const UPGRADES=[
+["Cancel","Counterspell","Same effect for one less mana."],
+["Shock","Lightning Bolt","3 damage instead of 2 for the same cost."],
+["Volcanic Hammer","Lightning Bolt","Same damage for one less mana, and it's an instant."],
+["Lightning Strike","Lightning Bolt","Same damage for one less mana."],
+["Searing Spear","Lightning Bolt","Same damage for one less mana."],
+["Divination","Quick Study","Same cards for the same cost, but at instant speed."],
+["Counsel of the Soratami","Quick Study","Same cards for the same cost, but at instant speed."],
+["Inspiration","Glimmer of Genius","Same cost and cards, plus scry 2."],
+["Naturalize","Return to Nature","Same cost, and it can also exile a card from a graveyard."],
+["Murder","Hero's Downfall","Same cost, and it can also destroy a planeswalker."],
+["Diabolic Tutor","Demonic Tutor","Same effect for two less mana."],
+["Manalith","Chromatic Lantern","Same cost and mana, and it fixes all your lands too."],
+["Sisay's Ring","Hedron Archive","Same cost and mana, and it can turn into two cards later."],
+["Ur-Golem's Eye","Hedron Archive","Same cost and mana, and it can turn into two cards later."],
+["Jayemdae Tome","Arcane Encyclopedia","Same effect for less mana."],
+["Evolving Wilds","Fabled Passage","Same effect, and the land comes in untapped later in the game."],
+["Terramorphic Expanse","Fabled Passage","Same effect, and the land comes in untapped later in the game."],
+["Day of Judgment","Wrath of God","Same cost, and creatures can't be regenerated."]];
+function deckNames(d){return new Set(d.cards.filter(e=>e.b!=="side").map(e=>e.c.name.split(" // ")[0].toLowerCase()));}
+function findCombos(d){const have=deckNames(d), full=[], near=[];
+  for(const [cards,what] of COMBOS){const miss=cards.filter(n=>!have.has(n.toLowerCase())); if(!miss.length)full.push({cards,what}); else if(miss.length===1&&cards.length-1>=1)near.push({cards,what,miss:miss[0]});}
+  return {full,near};}
+function findUpgrades(d){const have=deckNames(d), out=[]; for(const [from,to,why] of UPGRADES)if(have.has(from.toLowerCase())&&!have.has(to.toLowerCase()))out.push({from,to,why}); return out;}
 /*ENDPURE*/
 
 const $=s=>document.querySelector(s);
@@ -753,7 +866,7 @@ function resultNodes(){
   if(!results)return [h("p",{class:"note center",text:HOSTED?"The first search asks your permission to use Claude.":"Start typing a card name and matches appear as you go."})];
   return [results.note?h("p",{class:"note center",text:results.note}):null,
     h("div",{class:"grid"},results.cards.map((c,i)=>h("div",{class:"cell"},
-      h("button",{class:"pic",type:"button","aria-label":"Details for "+c.name,onclick:()=>openViewer(results.cards.map(k=>({c:k})),i,"search",null,x=>[act("Add to deck",()=>addTo(x.c),true),act("Add to sideboard",()=>addTo(x.c,"side"))])},cardImg(c,false,true)),
+      h("button",{class:"pic",type:"button","aria-label":"Details for "+c.name,onclick:()=>openViewer(results.cards.map(k=>({c:k})),i,"search",null,x=>[searchQty(x.c),act("Add to sideboard",()=>addTo(x.c,"side"))])},cardImg(c,false,true)),
       act("Add",()=>addTo(c),true))))].filter(Boolean);
 }
 function drawResults(){const el=$("#sres"); if(el&&route.v==="search")el.replaceChildren(...resultNodes());}
@@ -799,7 +912,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 12, 8:00 AM";
+const BUILD="Dec 12, 5:10 AM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
@@ -859,6 +972,9 @@ function tone(f,t,dur,type,vol,dest,slide,attack){const c=AU.ctx,o=c.createOscil
   g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(vol,t+(attack||.012)); g.gain.exponentialRampToValueAtTime(.0001,t+dur); o.connect(g); g.connect(dest||AU.sdry); o.start(t); o.stop(t+dur+.05);}
 function hiss(t,dur,vol,freq,q){const c=AU.ctx,n=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain(); n.buffer=AU.noise; f.type="bandpass"; f.frequency.value=freq; f.Q.value=q||1;
   g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.0001,t+dur); n.connect(f); f.connect(g); g.connect(AU.sdry); n.start(t); n.stop(t+dur+.02);}
+function whoosh(t,dur,vol,f0,f1,f2){const c=AU.ctx,n=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain(); n.buffer=AU.noise; n.loop=true; f.type="bandpass"; f.Q.value=.7;
+  f.frequency.setValueAtTime(f0,t); f.frequency.exponentialRampToValueAtTime(f1,t+dur*.45); f.frequency.exponentialRampToValueAtTime(f2,t+dur);
+  g.gain.setValueAtTime(.0001,t); g.gain.linearRampToValueAtTime(vol,t+dur*.4); g.gain.linearRampToValueAtTime(.0001,t+dur); n.connect(f); f.connect(g); g.connect(AU.sdry); n.start(t); n.stop(t+dur+.03);}
 function sfx(name){
   if(!AU.sfx)return; const c=actx(); if(!c)return; const t=c.currentTime+.01;
   try{switch(name){
@@ -871,11 +987,11 @@ function sfx(name){
     case "shuffle": for(let i=0;i<7;i++)hiss(t+i*.045,.05,.16,1500+Math.random()*1800,1.4); break;
     case "life": tone(392,t,.12,"sine",.12); break;
     case "click": tone(1250,t,.045,"sine",.09,null,760); hiss(t,.02,.05,4200,2); break;
-    case "flip": hiss(t,.06,.45,2300,1.2); tone(720,t,.06,"triangle",.16,null,1040); break;
+    case "flip": whoosh(t,.2,.16,500,1500,650); break;
     case "peek": tone(660,t,.22,"sine",.07,AU.swet,990); hiss(t,.07,.1,3200,1.5); break;
     case "pick": hiss(t,.14,.22,1500,.8); tone(300,t,.14,"sine",.1,null,520); break;
     case "drop": tone(240,t,.1,"sine",.12,null,160); break;
-    case "open": tone(293.66,t,.9,"sine",.08,AU.swet); tone(440,t+.1,.9,"sine",.07,AU.swet); tone(587.33,t+.2,1,"sine",.06,AU.swet); break;
+    case "open": tone(1250,t,.045,"sine",.09,null,760); whoosh(t,.22,.1,400,1200,600); tone(440,t+.02,.3,"sine",.09); tone(587.33,t+.1,.4,"sine",.08); tone(293.66,t,.9,"sine",.08,AU.swet); tone(440,t+.1,.9,"sine",.07,AU.swet); tone(587.33,t+.2,1,"sine",.06,AU.swet); break;
   }}catch(e){}
 }
 /* ---------- recorded songs: add entries here as {n:"Title", f:"music/file.mp3"} ---------- */
@@ -1095,7 +1211,7 @@ function deckRow(d){const s=deckStats(d), cols=COLORS.filter(k=>s.pips[k]), v=de
 const GEAR="M12 15.5a3.5 3.5 0 1 0 0-7a3.5 3.5 0 0 0 0 7zM19.4 13a7.6 7.6 0 0 0 0-2l2-1.500l-2-3.400l-2.300 1a7.6 7.6 0 0 0-1.700-1L15 3.500h-4l-.4 2.600a7.6 7.6 0 0 0-1.700 1l-2.300-1l-2 3.400l2 1.500a7.6 7.6 0 0 0 0 2l-2 1.500l2 3.400l2.300-1a7.6 7.6 0 0 0 1.700 1l.4 2.600h4l.4-2.600a7.6 7.6 0 0 0 1.700-1l2.300 1l2-3.400z";
 function icon(d,fill){const NS="http://www.w3.org/2000/svg", sv=document.createElementNS(NS,"svg"), p=document.createElementNS(NS,"path"); sv.setAttribute("viewBox","0 0 24 24"); sv.setAttribute("aria-hidden","true"); p.setAttribute("d",d); if(fill)p.setAttribute("class","f"); sv.append(p); return sv;}
 const tile=(label,d,to,go)=>h("button",{class:"tile"+(go?" go":""),type:"button",onclick:()=>{sfx("open");location.hash=to;}},icon(d,go),h("span",{text:label}));
-const pageHead=(title,to,label)=>h("div",{class:"phead"},h("button",{class:"btn small",type:"button",text:"‹ "+(label||"Menu"),onclick:()=>location.hash=to||""}),h("h1",{text:title}),h("span"));
+const pageHead=(title,to,label)=>h("div",{class:"phead"},h("button",{class:"btn small",type:"button",text:"‹ "+(label||"Menu"),onclick:()=>location.hash=to||""}),h("h1",{text:title}),h("button",{class:"gear inl",type:"button","aria-label":"Settings",onclick:sheetSettings},icon(GEAR)));
 function viewHome(){
   const art=document.querySelector("#t-book"), cv=h("canvas",{"aria-hidden":"true"});
   setTimeout(()=>motes(cv),0);
@@ -1205,8 +1321,10 @@ function deckOrder(d){return GROUPS.flatMap(g=>d.cards.filter(e=>groupOf(e)===g)
 function sheetDeckCard(d,e,ed){ /* big view of a deck card; swipe left and right through the rest of the deck */
   const list=deckOrder(d).filter(x=>deckMode!=="pics"||deckCat==="All"||groupOf(x)===deckCat||x===e);
   const acts=x=>{ if(!ed)return [];
+    const lab=h("b",{text:x.q+" in deck"}), bump=n=>()=>{x.q=Math.max(0,Math.min(99,x.q+n)); if(x.q<1){d.cards.splice(d.cards.indexOf(x),1);saveDeck(d);sfx("drop");closeSheet();toast(x.c.name+" removed.");return;} saveDeck(d); sfx(n>0?"draw":"drop"); lab.textContent=x.q+" in deck";};
+    const qrow=h("div",{class:"qrow"},h("button",{type:"button","aria-label":"One fewer "+x.c.name,text:"\u2212",onclick:bump(-1)}),lab,h("button",{type:"button","aria-label":"One more "+x.c.name,text:"+",onclick:bump(1)}));
     const mv=b=>()=>{const t=d.cards.find(y=>y!==x&&y.b===b&&y.c.name===x.c.name); if(t){t.q=Math.min(99,t.q+x.q);d.cards.splice(d.cards.indexOf(x),1);} else x.b=b; saveDeck(d);closeSheet();};
-    return [x.b!=="main"?act("Move to main deck",mv("main")):null,x.b!=="side"?act("Move to sideboard",mv("side")):null,x.b!=="cmd"?act("Make commander",mv("cmd")):null,act("Remove from deck",()=>{d.cards.splice(d.cards.indexOf(x),1);saveDeck(d);closeSheet();})]; };
+    return [qrow,x.b!=="main"?act("Move to main deck",mv("main")):null,x.b!=="side"?act("Move to sideboard",mv("side")):null,x.b!=="cmd"?act("Make commander",mv("cmd")):null,act("Remove from deck",()=>{d.cards.splice(d.cards.indexOf(x),1);saveDeck(d);closeSheet();})]; };
   openViewer(list,Math.max(0,list.indexOf(e)),"deck",null,acts);
 }
 let addBoard="main";
@@ -1225,7 +1343,27 @@ function sheetGroup(d,g){ /* everything you can do with one section of the deck,
 }
 function sheetOptimize(d){
   openSheet(h("h2",{text:"Optimize "+d.name}),h("p",{class:"note",text:"Tools that look at your whole deck and suggest improvements. Nothing changes until you approve it."}),
-    h("div",{class:"acts"},act("Optimize lands",()=>sheetLands(d,"best"),true),act("Deck check-up",()=>openSheet(h("h2",{text:"Deck check-up"}),checkup(d).map(t=>h("p",{text:t}))))));
+    h("div",{class:"acts"},act("Optimize lands",()=>sheetLands(d,"best"),true),act("Deck check-up",()=>openSheet(h("h2",{text:"Deck check-up"}),checkup(d).map(t=>h("p",{text:t})))),
+      act("Combos and win lines",()=>sheetCombos(d)),act("Better versions",()=>sheetUpgrades(d))));
+}
+async function grab(name){ if(!cache.has(name.toLowerCase()))await fetchCards([name]); return cache.get(name.toLowerCase())||null; }
+function sheetCombos(d){const r=findCombos(d), ed=mine(d);
+  const box=(x,near)=>h("div",{class:"combo"},h("b",{text:x.cards.join(" + ")}),h("span",{text:x.what}),
+    near?h("span",{class:"note",text:"You're missing "+x.miss+"."}):null,
+    near&&ed?h("button",{class:"btn small",type:"button",text:"Add "+x.miss,onclick:async e=>{e.target.disabled=true; let c=null; try{c=await grab(x.miss);}catch(err){} if(!c){toast(netError());e.target.disabled=false;return;} addCard(d,c,"main"); sfx("draw"); toast(x.miss+" added."); sheetCombos(d);}}):null);
+  openSheet(h("h2",{text:"Combos and win lines"}),
+    h("p",{class:"note",text:"Checked against "+COMBOS.length+" well-known combos. It's a starter list, not every combo in Magic."}),
+    h("h3",{text:"In your deck ("+r.full.length+")"}),r.full.length?r.full.map(x=>box(x)):h("p",{class:"note",text:"None of the known combos are complete yet."}),
+    h("h3",{text:"One card away ("+r.near.length+")"}),r.near.length?r.near.map(x=>box(x,true)):h("p",{class:"note",text:"Nothing is one card short."}));
+}
+function sheetUpgrades(d){const ups=findUpgrades(d), ed=mine(d);
+  openSheet(h("h2",{text:"Better versions"}),
+    h("p",{class:"note",text:"Cards in your deck that have a plainly stronger version. Newer or older cards aren't legal everywhere, so check the swap is allowed where you play."}),
+    ups.length?ups.map(u=>h("div",{class:"combo"},h("b",{text:u.from+" \u2192 "+u.to}),h("span",{text:u.why}),
+      ed?h("button",{class:"btn small",type:"button",text:"Swap it in",onclick:async e=>{e.target.disabled=true; let c=null; try{c=await grab(u.to);}catch(err){} if(!c){toast(netError());e.target.disabled=false;return;}
+        for(const x of d.cards.filter(x=>x.b!=="side"&&x.c.name===u.from)){const t=d.cards.find(y=>y.b===x.b&&y.c.name===c.name); if(t){t.q=Math.min(99,t.q+x.q);d.cards.splice(d.cards.indexOf(x),1);} else x.c=c;}
+        saveDeck(d); sfx("play"); toast(u.from+" swapped for "+u.to+"."); sheetUpgrades(d);}}):null))
+      :h("p",{text:"No swaps found from the "+UPGRADES.length+" on the list."}));
 }
 function sheetLands(d,style,want){
   const p=landPlan(d,style,want);
@@ -1255,6 +1393,10 @@ function sheetLands(d,style,want){
 function sheetImport(d){const st=h("p",{class:"note",text:"One card per line, like: 4 Lightning Bolt. A line saying Sideboard or Commander starts that section."});
   openSheet(h("h2",{text:"Paste a deck list"}),st,h("textarea",{class:"field",id:"importbox",placeholder:"4 Lightning Bolt\n20 Mountain\n\nSideboard\n2 Smash to Smithereens"}),act("Add these cards",e=>{e.target.disabled=true;importList(d,$("#importbox").value,st).finally(()=>{e.target.disabled=false;});},true));}
 function sheetDelete(d){openSheet(h("h2",{text:"Delete "+d.name+"?"}),h("p",{class:"note",text:"This can't be undone."}),act("Delete deck",()=>{$("#sheet").classList.remove("open");deleteDeck(d);},true));}
+function searchQty(c){ /* plus and minus for the deck you're building, right on the big card */
+  const t=targetDeck(), find=()=>t.cards.find(e=>e.b===addBoard&&e.c.name===c.name), lab=h("b"), say=()=>{const e=find(); lab.textContent=(e?e.q:0)+" in "+t.name;}; say();
+  return h("div",{class:"qrow"},h("button",{type:"button","aria-label":"One fewer "+c.name,text:"\u2212",onclick:()=>{const e=find(); if(!e)return; e.q--; if(e.q<1)t.cards.splice(t.cards.indexOf(e),1); saveDeck(t); sfx("drop"); say();}}),lab,
+    h("button",{type:"button","aria-label":"One more "+c.name,text:"+",onclick:()=>{addCard(t,c,addBoard); sfx("draw"); say();}}));}
 function addTo(c,b){const t=targetDeck(); b=b||addBoard; addCard(t,c,b); sfx("draw"); toast(c.name+" added to "+(b==="side"?"the sideboard of ":b==="cmd"?"the command zone of ":"")+t.name+".");}
 let typeT=0;
 function viewSearch(){
