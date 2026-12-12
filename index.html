@@ -375,6 +375,7 @@ body:not(.at-home) #foot{display:none}
 .peek{position:fixed;inset:0;z-index:70;pointer-events:none;display:grid;place-items:center;background:rgba(5,10,12,.72);padding:16px}
 .peek img{width:min(92vw,calc(86vh*0.716));aspect-ratio:63/88;border-radius:4.75% / 3.5%;box-shadow:0 12px 40px rgba(0,0,0,.7)}
 .peek .card{width:min(92vw,360px);font-size:17px}
+.peek .bigc img{width:100%;height:100%;aspect-ratio:auto;box-shadow:none}
 .start .pic{touch-action:manipulation;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 .start .pic img{pointer-events:none}
 .ghost{position:fixed;z-index:60;pointer-events:none;transform:translate(-50%,-70%) scale(1.12);border-radius:6px;overflow:hidden;box-shadow:0 10px 24px rgba(0,0,0,.6)}
@@ -918,7 +919,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 12, 1:30 PM";
+const BUILD="Dec 12, 2:15 PM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
