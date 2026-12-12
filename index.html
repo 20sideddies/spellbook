@@ -636,12 +636,13 @@ const PAIRLANDS={WU:["Hallowed Fountain","Glacial Fortress","Seachrome Coast","A
  UR:["Steam Vents","Sulfur Falls","Spirebluff Canal","Shivan Reef","Scalding Tarn","Swiftwater Cliffs"],BG:["Overgrown Tomb","Woodland Cemetery","Blooming Marsh","Llanowar Wastes","Verdant Catacombs","Jungle Hollow"],
  RW:["Sacred Foundry","Clifftop Retreat","Inspiring Vantage","Battlefield Forge","Arid Mesa","Wind-Scarred Crag"],GU:["Breeding Pool","Hinterland Harbor","Botanical Sanctum","Yavimaya Coast","Misty Rainforest","Thornwood Falls"]};
 const pairLands=(a,b)=>PAIRLANDS[a+b]||PAIRLANDS[b+a];
-function landPlan(d,style){
+function landPlan(d,style,force){
   const spells=d.cards.filter(e=>e.b!=="side"&&!isLand(e.c)), n=spells.reduce((a,e)=>a+e.q,0); if(!n)return null;
   const avg=spells.reduce((a,e)=>a+e.c.mv*e.q,0)/n;
   const ramp=spells.filter(e=>e.c.mv<=2&&/(\badd \{|add one mana|search your library for (a|an|up to \w+) (basic )?(\w+ )?(land|plains|island|swamp|mountain|forest)|draw (a|two) cards?)/i.test(e.c.text)).reduce((a,e)=>a+e.q,0);
   const cmdr=d.format==="commander"||(d.format==="free"&&n>70);
-  const target=Math.max(cmdr?30:17,Math.min(cmdr?42:28,Math.round(cmdr?31.42+3.13*avg-.28*ramp:19.59+1.9*avg-.28*ramp)));
+  const suggested=Math.max(cmdr?30:17,Math.min(cmdr?42:28,Math.round(cmdr?31.42+3.13*avg-.28*ramp:19.59+1.9*avg-.28*ramp)));
+  const target=force==null?suggested:Math.max(1,Math.min(cmdr?60:40,Math.round(force)));
   const w={W:0,U:0,B:0,R:0,G:0};
   for(const e of spells)for(const m of e.c.mana_cost.split(" // ")[0].matchAll(/\{([^}]+)\}/g))for(const k of COLORS)if(m[1].toUpperCase().split("/").includes(k))w[k]+=e.q*(e.c.mv<=2?1.5:1);
   const tot=COLORS.reduce((a,k)=>a+w[k],0), colors=COLORS.filter(k=>w[k]>0).sort((a,b)=>w[b]-w[a]).map(k=>({c:k,share:w[k]/tot}));
@@ -659,7 +660,7 @@ function landPlan(d,style){
     if(k>1&&left>=k)for(let i=0;i<k;i++)if(give[i]===0){const big=give.indexOf(Math.max(...give)); give[big]--; give[i]++;}
     want.forEach((x,i)=>{ if(give[i]>0){lands.push({name:BASICNAME[x.c],q:give[i]});} }); }
   const have=d.cards.filter(e=>e.b!=="side"&&isLand(e.c)).reduce((a,e)=>a+e.q,0);
-  return {target,avg,ramp,colors,lands,have,spells:n,cmdr};
+  return {target,suggested,avg,ramp,colors,lands,have,spells:n,cmdr};
 }
 function checkup(d){
   const out=[], p=landPlan(d,"best"), st=deckStats(d); if(!p)return ["Add some spells first, then run the check-up again."];
@@ -787,7 +788,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 12, 4:05 AM";
+const BUILD="Dec 12, 4:40 AM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
@@ -824,7 +825,7 @@ function softRender(){ if(dragging)return; const a=document.activeElement; if(a&
 
 /* ---------- sound effects and music, all made in code ---------- */
 const AU={ctx:null,sfx:ls.get("sb.sfx",true),mus:ls.get("sb.music",false),mvol:ls.get("sb.mvol",.7),svol:ls.get("sb.svol",.8),cur:0,shuffle:true,timer:0};
-{const t=ls.get("sb.track","shuffle"); if(typeof t==="number"){AU.cur=t;AU.shuffle=false;}}
+{const t=ls.get("sb.track","shuffle"); if(typeof t==="number"){AU.cur=t;AU.shuffle=false;} else if(t==="calm"||t==="tav")AU.shuffle=t;}
 function actx(){
   if(!AU.ctx){const C=window.AudioContext||window.webkitAudioContext; if(!C)return null; const c=AU.ctx=new C();
     try{ if(navigator.audioSession)navigator.audioSession.type="playback"; }catch(e){}
@@ -832,7 +833,9 @@ function actx(){
     AU.master=c.createGain(); AU.master.gain.value=1; AU.master.connect(AU.comp);
     AU.delay=c.createDelay(1); AU.delay.delayTime.value=.34; AU.fb=c.createGain(); AU.fb.gain.value=.42; AU.wet=c.createGain(); AU.wet.gain.value=.5;
     AU.delay.connect(AU.fb); AU.fb.connect(AU.delay); AU.delay.connect(AU.wet); AU.wet.connect(AU.master);
-    AU.bus=c.createGain(); AU.bus.gain.value=0; AU.bus.connect(AU.master); AU.mwet=c.createGain(); AU.mwet.gain.value=.35; AU.bus.connect(AU.mwet); AU.mwet.connect(AU.delay);
+    {const secs=3.6,len=Math.floor(c.sampleRate*secs),ir=c.createBuffer(2,len,c.sampleRate); for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch); let lp=0; for(let i=0;i<len;i++){const x=(Math.random()*2-1)*Math.pow(1-i/len,2.4); lp+=(x-lp)*.3; d[i]=lp;}}
+      AU.rev=c.createConvolver(); AU.rev.buffer=ir; AU.revOut=c.createGain(); AU.revOut.gain.value=1.5; AU.rev.connect(AU.revOut); AU.revOut.connect(AU.master); AU.send=c.createGain(); AU.send.gain.value=.5; AU.send.connect(AU.rev);}
+    AU.bus=c.createGain(); AU.bus.gain.value=0; AU.bus.connect(AU.master); AU.bus.connect(AU.send); AU.mwet=c.createGain(); AU.mwet.gain.value=.12; AU.bus.connect(AU.mwet); AU.mwet.connect(AU.delay);
     AU.sdry=c.createGain(); AU.sdry.gain.value=AU.svol; AU.sdry.connect(AU.master); AU.swet=c.createGain(); AU.swet.gain.value=AU.svol; AU.swet.connect(AU.delay);
     const len=c.sampleRate*.5, b=c.createBuffer(1,len,c.sampleRate), d=b.getChannelData(0); for(let i=0;i<len;i++)d[i]=Math.random()*2-1; AU.noise=b; }
   if(AU.ctx.state!=="running")AU.ctx.resume().catch(()=>{});
@@ -863,63 +866,86 @@ function sfx(name){
     case "open": tone(293.66,t,.9,"sine",.08,AU.swet); tone(440,t+.1,.9,"sine",.07,AU.swet); tone(587.33,t+.2,1,"sine",.06,AU.swet); break;
   }}catch(e){}
 }
-/* ---------- music: a small band that plays written-in-code fantasy tunes ---------- */
+/* ---------- music: peaceful orchestral pieces and tavern tunes, played by the app ---------- */
 const MODES={maj:[0,2,4,5,7,9,11],dor:[0,2,3,5,7,9,10],mix:[0,2,4,5,7,9,10],aeo:[0,2,3,5,7,8,10],lyd:[0,2,4,6,7,9,11]};
 const TRACKS=[
- {n:"Moonlit Library",root:146.83,mode:"lyd",bpm:56,prog:[0,4,5,3],pad:1,bell:.7,mel:.35,wave:"sine",pl:[0,-1,2,-1,1,-1,2,-1]},
- {n:"Tavern Hearth",root:146.83,mode:"mix",bpm:104,six:1,prog:[0,0,6,0,0,3,4,0],drum:1,bass:1,mel:.85,wave:"triangle",pl:[0,2,1,0,2,1]},
- {n:"Fairy Ring",root:196,mode:"maj",bpm:92,six:1,prog:[0,3,4,0],bell:.9,mel:.6,wave:"sine",pl:[0,1,2,3,2,1],hi:1},
- {n:"Wizard's Study",root:110,mode:"dor",bpm:66,prog:[0,3,0,4],pad:1,bass:1,mel:.45,wave:"sine",pl:[0,-1,1,2,-1,1,2,-1]},
- {n:"Market Day Jig",root:196,mode:"maj",bpm:120,six:1,prog:[0,3,0,4,0,3,4,0],drum:1,bass:1,mel:.95,wave:"square",pl:[0,2,1,0,2,1]},
- {n:"Crystal Cavern",root:130.81,mode:"aeo",bpm:50,prog:[0,5,3,4],pad:1,bell:1,mel:.2,wave:"sine",pl:[0,-1,-1,2,-1,-1,1,-1],hi:1},
- {n:"Elven Glade",root:174.61,mode:"lyd",bpm:72,prog:[0,1,4,0],pad:1,mel:.6,wave:"sine",pl:[0,1,2,3,2,1,2,1],hi:1},
- {n:"Dragon's Lullaby",root:98,mode:"aeo",bpm:54,six:1,prog:[0,5,6,0],pad:1,bass:1,mel:.5,wave:"triangle",pl:[0,-1,2,1,-1,2]},
- {n:"Rogue's Reel",root:164.81,mode:"dor",bpm:132,prog:[0,6,0,3,0,6,4,0],drum:1,bass:1,mel:.9,wave:"square",pl:[0,2,1,2,0,2,1,2]},
- {n:"Starfall",root:220,mode:"maj",bpm:60,prog:[0,5,3,4],pad:1,bell:1,mel:.3,wave:"sine",pl:[0,2,-1,1,-1,2,-1,3],hi:1},
- {n:"Mead and Merriment",root:130.81,mode:"mix",bpm:112,prog:[0,3,6,0],drum:1,bass:1,mel:.8,wave:"triangle",pl:[0,1,2,1,0,1,2,1]},
- {n:"Misty Marsh",root:123.47,mode:"dor",bpm:48,prog:[0,6,5,0],pad:1,bass:1,bell:.4,mel:.25,wave:"sine",pl:[0,-1,-1,1,-1,-1,2,-1]},
- {n:"Harvest Dance",root:146.83,mode:"maj",bpm:116,six:1,prog:[0,4,3,0,5,3,4,0],drum:1,bass:1,mel:.9,wave:"triangle",pl:[0,1,2,0,1,2],hi:1},
- {n:"The Alchemist",root:116.54,mode:"aeo",bpm:76,prog:[0,6,5,4],bass:1,bell:.5,mel:.55,wave:"sine",pl:[0,2,1,2,3,2,1,2]},
- {n:"Lantern Road",root:164.81,mode:"mix",bpm:88,prog:[0,6,3,0],pad:1,bass:1,mel:.6,wave:"triangle",pl:[0,-1,1,2,0,-1,1,2]},
- {n:"Pixie Waltz",root:261.63,mode:"lyd",bpm:100,six:1,prog:[0,1,0,4],bell:1,mel:.7,wave:"sine",pl:[0,2,2,1,2,2]}
+ {n:"Morning in the Vale",st:"calm",root:146.83,mode:"lyd",bpm:58,m:4,prog:[0,4,3,0,5,3,4,0],harp:1,lead:"flute",mel:.7},
+ {n:"Snow on the Pines",st:"calm",root:130.81,mode:"aeo",bpm:50,m:3,prog:[0,5,2,6],choir:1,lead:"horn",mel:.6},
+ {n:"The Long Road North",st:"calm",root:110,mode:"dor",bpm:60,m:4,prog:[0,6,3,0,0,2,6,0],harp:1,lead:"horn",mel:.75},
+ {n:"Lake at Dusk",st:"calm",root:174.61,mode:"maj",bpm:52,m:4,prog:[0,5,3,4],harp:1,choir:1,lead:"flute",mel:.55},
+ {n:"Ancient Stones",st:"calm",root:98,mode:"aeo",bpm:46,m:4,prog:[0,6,5,0],choir:1,lead:"horn",mel:.5},
+ {n:"Aurora",st:"calm",root:164.81,mode:"lyd",bpm:54,m:3,prog:[0,1,4,0],harp:1,choir:1,lead:"flute",mel:.5},
+ {n:"Wanderer's Rest",st:"calm",root:196,mode:"maj",bpm:62,m:4,prog:[0,3,0,4,5,3,4,0],harp:1,lead:"flute",mel:.8},
+ {n:"Far Horizons",st:"calm",root:123.47,mode:"dor",bpm:56,m:4,prog:[0,3,6,0],harp:1,lead:"horn",mel:.65},
+ {n:"Quiet Chapel",st:"calm",root:146.83,mode:"maj",bpm:48,m:4,prog:[0,3,4,0,5,1,4,0],choir:1,lead:"horn",mel:.45},
+ {n:"Fields of Gold Wheat",st:"calm",root:220,mode:"mix",bpm:64,m:3,prog:[0,6,3,0],harp:1,lead:"flute",mel:.75},
+ {n:"Hearthfire Reel",st:"tav",root:146.83,mode:"mix",bpm:104,six:1,prog:[0,0,6,0,0,3,4,0],drum:1,bass:1,mel:.85,pl:[0,2,1,0,2,1]},
+ {n:"The Bard's Table",st:"tav",root:196,mode:"maj",bpm:96,prog:[0,3,0,4,0,3,4,0],drum:1,bass:1,mel:.8,pl:[0,1,2,1,0,1,2,1]},
+ {n:"Mead Hall Evening",st:"tav",root:130.81,mode:"mix",bpm:100,prog:[0,3,6,0],drum:1,bass:1,mel:.75,pl:[0,2,1,2,0,2,1,2]},
+ {n:"Dancing by Lanternlight",st:"tav",root:164.81,mode:"dor",bpm:122,six:1,prog:[0,6,0,3,0,6,4,0],drum:1,bass:1,mel:.9,pl:[0,2,1,0,2,1]},
+ {n:"Around the Fire",st:"tav",root:110,mode:"dor",bpm:84,prog:[0,6,3,0],bass:1,mel:.6,pl:[0,-1,1,2,0,-1,1,2]},
+ {n:"Tinker's Tune",st:"tav",root:196,mode:"maj",bpm:116,six:1,prog:[0,3,0,4,0,3,4,0],drum:1,bass:1,mel:.9,pl:[0,1,2,0,1,2]},
+ {n:"Last Call",st:"tav",root:146.83,mode:"dor",bpm:92,prog:[0,3,0,6,0,3,4,0],drum:1,bass:1,mel:.7,pl:[0,2,1,2,3,2,1,2]}
 ];
 function rng(seed){let a=seed>>>0; return ()=>{a=(a+0x6D2B79F5)>>>0; let t=Math.imul(a^(a>>>15),1|a); t=(t+Math.imul(t^(t>>>7),61|t))^t; return ((t^(t>>>14))>>>0)/4294967296;};}
 const degF=(tr,d,oct)=>tr.root*Math.pow(2,(MODES[tr.mode][((d%7)+7)%7]+12*Math.floor(d/7))/12+(oct||0));
-function makeMotif(tr,idx){ /* a four-bar tune (A A B A) that belongs to this track */
-  const r=rng(1000+idx*77), spb=tr.six?6:8, bar=()=>{const o=[]; let p=[0,2,4][Math.floor(r()*3)];
-    for(let i=0;i<spb;i++){const strong=tr.six?i%3===0:i%2===0; if(r()<tr.mel*(strong?1:.62)){p=Math.max(-2,Math.min(9,p+[-2,-1,-1,1,1,2,0][Math.floor(r()*7)])); if(strong&&r()<.6)p=[0,2,4,7][Math.floor(r()*4)]; o.push(p);} else o.push(null);} return o;};
-  const A=bar(),B=bar(),A2=A.slice(); A2[spb-1]=0; return [A,A,B,A2];
+function makeMotif(tr,idx){ /* a four-bar tune that belongs to this track */
+  const r=rng(4000+idx*131), spb=AU.spb, calm=tr.st==="calm";
+  const bar=end=>{const o=[]; let p=[0,2,4][Math.floor(r()*3)];
+    for(let i=0;i<spb;i++){let hit;
+      if(calm){const half=spb/2; hit=i===0?r()<.55+tr.mel*.45:i===half?r()<tr.mel*.8:i===spb-1?r()<tr.mel*.3:(i===half/2||i===half+half/2)?r()<tr.mel*.22:false;}
+      else{const strong=tr.six?i%3===0:i%2===0; hit=r()<tr.mel*(strong?1:.62);}
+      if(hit){p=Math.max(-1,Math.min(9,p+[-2,-1,-1,1,1,2,0][Math.floor(r()*7)])); if((calm?i===0:(tr.six?i%3===0:i%2===0))&&r()<.6)p=[0,2,4,7][Math.floor(r()*4)]; o.push(p);} else o.push(null);}
+    if(end){o[0]=o[0]==null?4:o[0]; if(calm){for(let i=spb/2;i<spb;i++)o[i]=null; o[spb/2]=[0,7][Math.floor(r()*2)];} else o[spb-1]=0;}
+    return o;};
+  const A=bar(),B=bar(),C=bar(true); return calm?[A,B,A,C]:[A,A,B,C];
 }
-function pluck(f,t,dur,vol){for(const [m,v,ty] of [[1,vol,"triangle"],[2,vol*.35,"sine"]]){const c=AU.ctx,o=c.createOscillator(),g=c.createGain(); o.type=ty; o.frequency.value=f*m; g.gain.setValueAtTime(vol*0+.0001,t); g.gain.exponentialRampToValueAtTime(v,t+.006); g.gain.exponentialRampToValueAtTime(.0001,t+dur); o.connect(g); g.connect(AU.bus); o.start(t); o.stop(t+dur+.05);}}
-function flute(f,t,dur,vol,wave){const c=AU.ctx,o=c.createOscillator(),lp=c.createBiquadFilter(),g=c.createGain(),l=c.createOscillator(),lg=c.createGain(); o.type=wave; o.frequency.value=f; lp.type="lowpass"; lp.frequency.value=wave==="square"?1500:2600;
-  l.frequency.value=5.2; lg.gain.value=f*.006; l.connect(lg); lg.connect(o.frequency); const v=wave==="square"?vol*.45:vol;
-  g.gain.setValueAtTime(.0001,t); g.gain.linearRampToValueAtTime(v,t+.045); g.gain.setValueAtTime(v,t+Math.max(.05,dur-.06)); g.gain.linearRampToValueAtTime(.0001,t+dur+.08); o.connect(lp); lp.connect(g); g.connect(AU.bus); o.start(t); l.start(t); o.stop(t+dur+.15); l.stop(t+dur+.15);}
-function padNote(f,t,dur){const c=AU.ctx; for(const det of [1,1.004]){const o=c.createOscillator(),lp=c.createBiquadFilter(),g=c.createGain(); o.type="triangle"; o.frequency.value=f*det; lp.type="lowpass"; lp.frequency.value=1500;
-  g.gain.setValueAtTime(.0001,t); g.gain.linearRampToValueAtTime(.05,t+dur*.35); g.gain.linearRampToValueAtTime(.0001,t+dur*1.15); o.connect(lp); lp.connect(g); g.connect(AU.bus); o.start(t); o.stop(t+dur*1.2);}}
+function env(g,t,a,dur,rel,v){g.gain.setValueAtTime(.0001,t); g.gain.linearRampToValueAtTime(v,t+a); g.gain.setValueAtTime(v,t+Math.max(a,dur)); g.gain.linearRampToValueAtTime(.0001,t+Math.max(a,dur)+rel);}
+function strings(f,t,dur,vol){const c=AU.ctx,lp=c.createBiquadFilter(),g=c.createGain(); lp.type="lowpass"; lp.frequency.value=Math.min(1700,f*5+500); lp.Q.value=.4; env(g,t,Math.min(1.3,dur*.45),dur,1.6,vol); lp.connect(g); g.connect(AU.bus);
+  for(const cents of [-8,0,7]){const o=c.createOscillator(); o.type="sawtooth"; o.frequency.value=f*Math.pow(2,cents/1200); o.connect(lp); o.start(t); o.stop(t+dur+1.8);}}
+function horn(f,t,dur,vol){const c=AU.ctx,lp=c.createBiquadFilter(),g=c.createGain(),l=c.createOscillator(),lg=c.createGain(); lp.type="lowpass"; lp.frequency.value=1500; env(g,t,.14,dur,.5,vol); lp.connect(g); g.connect(AU.bus);
+  l.frequency.value=4.8; lg.gain.setValueAtTime(0,t); lg.gain.linearRampToValueAtTime(f*.007,t+Math.min(.8,dur)); l.connect(lg); l.start(t); l.stop(t+dur+.7);
+  for(const [ty,m,v] of [["sine",1,1],["triangle",1,.5],["sine",2,.18]]){const o=c.createOscillator(),og=c.createGain(); o.type=ty; o.frequency.value=f*m; og.gain.value=v; lg.connect(o.frequency); o.connect(og); og.connect(lp); o.start(t); o.stop(t+dur+.7);}}
+function flute(f,t,dur,vol){const c=AU.ctx,g=c.createGain(),l=c.createOscillator(),lg=c.createGain(),o=c.createOscillator(),o2=c.createOscillator(),g2=c.createGain(); o.type="sine"; o.frequency.value=f; o2.type="sine"; o2.frequency.value=f*2; g2.gain.value=.12;
+  l.frequency.value=5.3; lg.gain.setValueAtTime(0,t); lg.gain.linearRampToValueAtTime(f*.008,t+Math.min(.5,dur)); l.connect(lg); lg.connect(o.frequency); env(g,t,.06,dur,.25,vol); o.connect(g); o2.connect(g2); g2.connect(g); g.connect(AU.bus);
+  const n=c.createBufferSource(),nf=c.createBiquadFilter(),ng=c.createGain(); n.buffer=AU.noise; n.loop=true; nf.type="bandpass"; nf.frequency.value=f*2; nf.Q.value=3; env(ng,t,.03,Math.min(dur,.25),.2,vol*.5); n.connect(nf); nf.connect(ng); ng.connect(AU.bus);
+  for(const x of [o,o2,l,n]){x.start(t); x.stop(t+dur+.5);}}
+function choir(f,t,dur,vol){const c=AU.ctx,bp=c.createBiquadFilter(),g=c.createGain(); bp.type="bandpass"; bp.frequency.value=780; bp.Q.value=1.1; env(g,t,dur*.5,dur,2,vol); bp.connect(g); g.connect(AU.bus);
+  for(const cents of [-10,6]){const o=c.createOscillator(); o.type="triangle"; o.frequency.value=f*Math.pow(2,cents/1200); o.connect(bp); o.start(t); o.stop(t+dur+2.2);}}
+function pluck(f,t,dur,vol){for(const [m,v,ty] of [[1,vol,"triangle"],[2,vol*.35,"sine"],[3,vol*.12,"sine"]]){const c=AU.ctx,o=c.createOscillator(),g=c.createGain(); o.type=ty; o.frequency.value=f*m; g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(v,t+.005); g.gain.exponentialRampToValueAtTime(.0001,t+dur/m); o.connect(g); g.connect(AU.bus); o.start(t); o.stop(t+dur+.05);}}
 function thump(t,vol){const c=AU.ctx,o=c.createOscillator(),g=c.createGain(); o.frequency.setValueAtTime(150,t); o.frequency.exponentialRampToValueAtTime(52,t+.13); g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.0001,t+.2); o.connect(g); g.connect(AU.bus); o.start(t); o.stop(t+.25);}
 function shake(t,vol){const c=AU.ctx,n=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain(); n.buffer=AU.noise; f.type="highpass"; f.frequency.value=5000; g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.0001,t+.05); n.connect(f); f.connect(g); g.connect(AU.bus); n.start(t); n.stop(t+.07);}
 function musicStep(tr,n,t){
-  const spb=AU.spb, bar=Math.floor(n/spb), pos=n%spb, ch=tr.prog[bar%tr.prog.length], tones=[ch,ch+2,ch+4,ch+7], sd=AU.stepDur, up=tr.hi?1:0;
-  if(pos===0&&tr.pad)for(const d of [ch,ch+2,ch+4])padNote(degF(tr,d,1),t,sd*spb);
-  if(tr.bass&&(pos===0||(tr.drum&&pos===spb/2)))pluck(degF(tr,pos===0?ch:ch+4,-1+(tr.root<120?1:0)),t,sd*3,.2);
-  const pi=tr.pl[pos%tr.pl.length]; if(pi>=0)pluck(degF(tr,tones[pi],1+up),t,Math.max(.5,sd*3),.085);
-  const m=AU.motif[bar%4][pos]; if(m!=null){let len=1; while(pos+len<spb&&AU.motif[bar%4][pos+len]==null&&len<3)len++; flute(degF(tr,ch+m,2+up-(tr.root>200?1:0)),t,sd*len*.92,.12,tr.wave);}
-  if(tr.drum){ if(pos===0)thump(t,.5); else if(pos===spb/2)thump(t,.32); else shake(t,pos%2?.05:.03); }
-  if(tr.bell&&Math.random()<tr.bell*.16){const d=[0,1,2,4,5][Math.floor(Math.random()*5)]; tone(degF(tr,d,3),t+Math.random()*sd,1.6,"sine",.05,AU.bus,null,.01);}
+  const spb=AU.spb, bar=Math.floor(n/spb), pos=n%spb, ch=tr.prog[bar%tr.prog.length], sd=AU.stepDur, mot=AU.motif[bar%4], m=mot[pos];
+  let len=1; if(m!=null)while(pos+len<spb&&mot[pos+len]==null)len++;
+  if(tr.st==="calm"){
+    const bd=sd*spb, low=tr.root>150?-1:0;
+    if(pos===0){strings(degF(tr,ch,-1+low+(tr.root<115?1:0)),t,bd,.075); for(const d of [ch,ch+4,ch+9])strings(degF(tr,d,low+1),t,bd,.04); if(tr.choir&&bar%4>=2)for(const d of [ch+7,ch+11])choir(degF(tr,d,low+1),t,bd,.06);}
+    if(tr.harp&&(bar%8!==7)){const seq=[ch,ch+4,ch+7,ch+9,ch+11,ch+9,ch+7,ch+4]; pluck(degF(tr,seq[pos%seq.length],low+1),t,2.2,.05);}
+    if(m!=null){const oct=low+(tr.lead==="horn"?1:2); (tr.lead==="horn"?horn:flute)(degF(tr,ch+m,oct),t,sd*len*.97,tr.lead==="horn"?.11:.1);}
+    return;
+  }
+  const tones=[ch,ch+2,ch+4,ch+7];
+  if(pos===0)tones.slice(0,3).forEach((d,i)=>pluck(degF(tr,d,0+(tr.root<120?1:0)),t+i*.028,1.4,.07));
+  if(tr.bass&&(pos===0||pos===spb/2))pluck(degF(tr,pos===0?ch:ch+4,-1+(tr.root<120?1:0)),t,sd*3,.2);
+  const pi=tr.pl[pos%tr.pl.length]; if(pi>=0)pluck(degF(tr,tones[pi],1),t,Math.max(.6,sd*3),.075);
+  if(m!=null)flute(degF(tr,ch+m,2-(tr.root>180?1:0)),t,sd*Math.min(len,3)*.9,.12);
+  if(tr.drum){ if(pos===0)thump(t,.45); else if(pos===spb/2)thump(t,.3); else shake(t,pos%2?.045:.025); }
 }
-function musicStart(){const c=actx(); if(!c)return; const tr=TRACKS[AU.cur]; AU.spb=tr.six?6:8; AU.stepDur=tr.six?60/tr.bpm/3:60/tr.bpm/2; AU.n=0; AU.next=c.currentTime+.2; AU.began=c.currentTime; AU.motif=makeMotif(tr,AU.cur);
-  clearInterval(AU.timer); AU.timer=setInterval(musicPump,170);}
+function pickTrack(){const pool=TRACKS.map((t,i)=>i).filter(i=>(AU.shuffle===true||TRACKS[i].st===AU.shuffle)&&i!==AU.cur); return pool.length?pool[Math.floor(Math.random()*pool.length)]:AU.cur;}
+function musicStart(){const c=actx(); if(!c)return; const tr=TRACKS[AU.cur], calm=tr.st==="calm"; AU.spb=calm?tr.m*2:(tr.six?6:8); AU.stepDur=calm?60/tr.bpm/2:(tr.six?60/tr.bpm/3:60/tr.bpm/2); AU.n=0; AU.next=c.currentTime+.2; AU.began=c.currentTime; AU.motif=makeMotif(tr,AU.cur);
+  AU.send.gain.setTargetAtTime(calm?.75:.3,c.currentTime,.3); clearInterval(AU.timer); AU.timer=setInterval(musicPump,170);}
 function musicPump(){const c=AU.ctx; if(!c||!AU.mus||c.state!=="running")return; if(AU.next<c.currentTime)AU.next=c.currentTime+.06;
   while(AU.next<c.currentTime+.7){
-    if(AU.shuffle&&AU.n>0&&AU.n%(AU.spb*4)===0&&c.currentTime-AU.began>140){let k=AU.cur; while(k===AU.cur)k=Math.floor(Math.random()*TRACKS.length); AU.cur=k; const t0=AU.next+1.2; musicStart(); AU.next=t0; return;}
+    if(AU.shuffle&&AU.n>0&&AU.n%(AU.spb*4)===0&&c.currentTime-AU.began>150){AU.cur=pickTrack(); const t0=AU.next+2.5; musicStart(); AU.next=t0; return;}
     musicStep(TRACKS[AU.cur],AU.n,AU.next); AU.n++; AU.next+=AU.stepDur; }
 }
 function setMusic(on){AU.mus=!!on; ls.set("sb.music",AU.mus); clearInterval(AU.timer); AU.timer=0; const c=on?actx():AU.ctx; if(!c)return;
   AU.bus.gain.cancelScheduledValues(c.currentTime); AU.bus.gain.setValueAtTime(AU.bus.gain.value,c.currentTime); AU.bus.gain.linearRampToValueAtTime(on?AU.mvol:0,c.currentTime+(on?.8:.4));
-  if(on){ if(AU.shuffle)AU.cur=Math.floor(Math.random()*TRACKS.length); musicStart(); } }
-function setTrack(i){ if(i==="shuffle"){AU.shuffle=true;ls.set("sb.track","shuffle");} else {AU.shuffle=false;AU.cur=i;ls.set("sb.track",i);} AU.mus=true; ls.set("sb.music",true); const c=actx(); if(!c)return;
-  AU.bus.gain.cancelScheduledValues(c.currentTime); AU.bus.gain.setValueAtTime(AU.mvol,c.currentTime); if(i==="shuffle")AU.cur=Math.floor(Math.random()*TRACKS.length); musicStart(); }
-function nextTrack(){const k=(AU.cur+1)%TRACKS.length, sh=AU.shuffle; AU.cur=k; AU.mus=true; ls.set("sb.music",true); if(!sh)ls.set("sb.track",k); const c=actx(); if(!c)return;
+  if(on){ if(AU.shuffle)AU.cur=pickTrack(); musicStart(); } }
+function setTrack(i){ if(typeof i==="number"){AU.shuffle=false;AU.cur=i;} else {AU.shuffle=i==="shuffle"?true:i; AU.cur=pickTrack();} ls.set("sb.track",i); AU.mus=true; ls.set("sb.music",true); const c=actx(); if(!c)return;
+  AU.bus.gain.cancelScheduledValues(c.currentTime); AU.bus.gain.setValueAtTime(AU.mvol,c.currentTime); musicStart(); }
+function nextTrack(){const k=(AU.cur+1)%TRACKS.length, sh=AU.shuffle; AU.cur=k; AU.mus=true; ls.set("sb.music",true); if(!sh)ls.set("sb.track",k); AU.cur=k; const c=actx(); if(!c)return;
   AU.bus.gain.cancelScheduledValues(c.currentTime); AU.bus.gain.setValueAtTime(AU.mvol,c.currentTime); musicStart(); toast("\u266a "+TRACKS[k].n);}
 document.querySelector("#nexttrack").addEventListener("click",nextTrack);
 function setVol(kind,v){v=Math.max(0,Math.min(1,v)); if(kind==="m"){AU.mvol=v;ls.set("sb.mvol",v); if(AU.ctx&&AU.mus)AU.bus.gain.setTargetAtTime(v,AU.ctx.currentTime,.05);} else {AU.svol=v;ls.set("sb.svol",v); if(AU.ctx){AU.sdry.gain.setTargetAtTime(v,AU.ctx.currentTime,.05);AU.swet.gain.setTargetAtTime(v,AU.ctx.currentTime,.05);}}}
@@ -929,8 +955,8 @@ function sheetSettings(){
     h("h3",{text:"Music"}),
     h("div",{class:"acts"},act("Music: "+(AU.mus?"On":"Off"),()=>{setMusic(!AU.mus);again();},AU.mus),h("p",{class:"note",style:"align-self:center",text:AU.mus?"Now playing: "+TRACKS[AU.cur].n:"Pick a track to start"})),
     slider("mvol","Music volume",AU.mvol,v=>setVol("m",v)),
-    h("div",{class:"chips",style:"flex-wrap:wrap;justify-content:flex-start"},h("button",{class:"chip"+(AU.shuffle?" on":""),type:"button","aria-pressed":String(AU.shuffle),text:"Shuffle all",onclick:()=>{setTrack("shuffle");again();}}),
-      TRACKS.map((t,i)=>h("button",{class:"chip"+(!AU.shuffle&&AU.cur===i?" on":""),type:"button","aria-pressed":String(!AU.shuffle&&AU.cur===i),text:t.n,onclick:()=>{setTrack(i);again();}}))),
+    h("div",{class:"chips",style:"justify-content:flex-start"},[["shuffle","Shuffle all",true],["calm","Shuffle peaceful","calm"],["tav","Shuffle tavern","tav"]].map(([k,t,v])=>h("button",{class:"chip"+(AU.shuffle===v?" on":""),type:"button","aria-pressed":String(AU.shuffle===v),text:t,onclick:()=>{setTrack(k);again();}}))),
+    [["calm","Peaceful"],["tav","Tavern"]].map(([st,label])=>[h("p",{class:"sect",text:label}),h("div",{class:"chips",style:"justify-content:flex-start"},TRACKS.map((t,i)=>t.st===st?h("button",{class:"chip"+(!AU.shuffle&&AU.cur===i?" on":""),type:"button","aria-pressed":String(!AU.shuffle&&AU.cur===i),text:t.n,onclick:()=>{setTrack(i);again();}}):null))]),
     h("h3",{text:"Sound effects"}),
     h("div",{class:"acts"},act("Sound effects: "+(AU.sfx?"On":"Off"),()=>{setSfx(!AU.sfx);again();},AU.sfx),act("Test sound",()=>{sfx("play");})),
     slider("svol","Effects volume",AU.svol,v=>setVol("s",v)),
@@ -1131,15 +1157,19 @@ function sheetOptimize(d){
   openSheet(h("h2",{text:"Optimize "+d.name}),h("p",{class:"note",text:"Tools that look at your whole deck and suggest improvements. Nothing changes until you approve it."}),
     h("div",{class:"acts"},act("Optimize lands",()=>sheetLands(d,"best"),true),act("Deck check-up",()=>openSheet(h("h2",{text:"Deck check-up"}),checkup(d).map(t=>h("p",{text:t}))))));
 }
-function sheetLands(d,style){
-  const p=landPlan(d,style);
+function sheetLands(d,style,want){
+  const p=landPlan(d,style,want);
   if(!p){openSheet(h("h2",{text:"Optimize lands"}),h("p",{text:"Add your spells first. The land count and colors are worked out from what the deck needs to cast."}));return;}
   const total=p.spells+p.lands.reduce((a,l)=>a+l.q,0), size=p.cmdr?100:60;
   openSheet(h("h2",{text:"Optimize lands"}),
-    h("div",{class:"stats"},[[p.target,"lands suggested"],[p.have,"lands now"],[p.avg.toFixed(2),"avg mana value"],[total,"cards after"]].map(([n,l])=>h("div",{class:"stat"},h("b",{text:n}),h("span",{text:l})))),
-    h("p",{class:"note",text:"Land count uses Frank Karsten's formula from winning decklists"+(p.ramp?", lowered for your "+p.ramp+" cheap ramp or card-draw spells":"")+". Colors follow the mana symbols in your costs, with cheap spells counted more."}),
+    h("p",{class:"sect",style:"text-align:center",text:"How many lands?"}),
+    h("div",{class:"row",style:"justify-content:center;gap:14px"},h("button",{class:"btn",type:"button","aria-label":"One fewer land",text:"\u2212",onclick:()=>sheetLands(d,style,p.target-1)}),h("b",{style:"font:800 34px var(--display);min-width:56px;text-align:center","aria-label":"Number of lands",text:p.target}),h("button",{class:"btn",type:"button","aria-label":"One more land",text:"+",onclick:()=>sheetLands(d,style,p.target+1)})),
+    h("p",{class:"note center",text:p.target===p.suggested?"This is the suggested number for your deck.":"Suggested for your deck: "+p.suggested+"."}),
+    p.target!==p.suggested?h("button",{class:"btn small",type:"button",style:"align-self:center",text:"Use the suggested "+p.suggested,onclick:()=>sheetLands(d,style)}):null,
+    h("div",{class:"stats"},[[p.have,"lands now"],[p.avg.toFixed(2),"avg mana value"],[total,"cards after"]].map(([n,l])=>h("div",{class:"stat"},h("b",{text:n}),h("span",{text:l})))),
+    h("p",{class:"note",text:"The suggested count uses Frank Karsten's formula from winning decklists"+(p.ramp?", lowered for your "+p.ramp+" cheap ramp or card-draw spells":"")+". Colors follow the mana symbols in your costs, with cheap spells counted more."}),
     p.colors.length?h("div",{class:"row note"},"Your colors:",p.colors.map(x=>h("span",null,h("span",{class:"pip "+x.c,text:x.c})," "+Math.round(x.share*100)+"%"))):null,
-    p.colors.length>1?h("div",{class:"seg",role:"group","aria-label":"Which lands to use"},h("button",{class:style==="best"?"on":"",type:"button","aria-pressed":String(style==="best"),text:"Best lands",onclick:()=>sheetLands(d,"best")}),h("button",{class:style==="budget"?"on":"",type:"button","aria-pressed":String(style==="budget"),text:"Budget lands",onclick:()=>sheetLands(d,"budget")})):null,
+    p.colors.length>1?h("div",{class:"seg",role:"group","aria-label":"Which lands to use"},h("button",{class:style==="best"?"on":"",type:"button","aria-pressed":String(style==="best"),text:"Best lands",onclick:()=>sheetLands(d,"best",want)}),h("button",{class:style==="budget"?"on":"",type:"button","aria-pressed":String(style==="budget"),text:"Budget lands",onclick:()=>sheetLands(d,"budget",want)})):null,
     p.colors.length>1?h("p",{class:"note",text:style==="best"?"Best uses fetch lands, shock lands and fast lands. They are the strongest and can be expensive.":"Budget uses pain lands, check lands and gain lands, which cost far less."}):null,
     h("div",null,p.lands.map(l=>h("div",{class:"line"},h("span",{class:"q"},h("span",{text:l.q})),h("span",{class:"n",style:"border-left-color:var(--fL)",text:l.name})))),
     total!==size?h("p",{class:"warnline",text:"With these lands the deck is "+total+" cards. "+(total<size?"Add "+(size-total)+" more spells to reach "+size+".":"Cut "+(total-size)+" cards to get down to "+size+".")}):null,
