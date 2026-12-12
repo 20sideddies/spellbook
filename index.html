@@ -293,7 +293,7 @@ body:not(.at-home) #foot{display:none}
 @keyframes breathe{from{transform:translate(-50%,-50%) scale(1)}to{transform:translate(-50%,-51%) scale(1.045)}}
 @keyframes flick2{from{opacity:.55;transform:translate(-50%,-50%) scale(.9)}to{opacity:1;transform:translate(-50%,-52%) scale(1.08)}}
 @keyframes pulse2{from{opacity:.35}to{opacity:1}}
-.home .menu{grid-template-columns:repeat(3,minmax(0,1fr));width:min(100%,380px);gap:10px;margin:auto auto 0}
+.home .menu{grid-template-columns:repeat(4,minmax(0,1fr));width:min(100%,380px);gap:10px;margin:auto auto 0}
 .home .tile{aspect-ratio:auto;padding:12px 4px;font-size:13.5px;gap:6px;border-radius:18px}
 .home .tile svg{width:30px;height:30px}
 .home .tile.go{grid-column:1/-1;flex-direction:row;gap:12px;padding:15px;font-size:21px;border-radius:20px}
@@ -341,6 +341,41 @@ body:not(.at-home) #foot{display:none}
 .qrow b{min-width:120px;text-align:center}
 .combo{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
 .combo b{font-size:15px}.combo .btn{align-self:flex-start}
+
+/* ---- in-person life counter ---- */
+.home .tile{font-size:clamp(11px,1.9vh,14px)}
+.at-life{padding:0!important;overflow:hidden;background:#07060c!important}
+.at-life .top,.at-life #foot,.at-life #nexttrack{display:none!important}
+.at-life main{padding:0;max-width:none;height:100vh}
+@supports (height:100dvh){.at-life main{height:100dvh}}
+.at-life #view{height:100%}
+.lifeg{position:fixed;inset:0;display:grid;gap:5px;padding:5px;background:#07060c;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.lrow{display:grid;gap:5px;min-height:0}
+.lp{position:relative;overflow:hidden;border-radius:18px;background:var(--pc,#3a2c5e);min-width:0;min-height:0}
+.lp.dead{filter:grayscale(.85) brightness(.55)}
+.lp.first{box-shadow:inset 0 0 0 5px #f6dc9a;animation:lpulse .5s ease-in-out 5 alternate}
+@keyframes lpulse{to{filter:brightness(1.35)}}
+.lpin{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(var(--r,0deg));display:grid;place-items:center;color:#fff}
+.lpin .half{position:absolute;top:0;bottom:0;width:50%;border:0;background:transparent;color:rgba(255,255,255,.55);font:700 calc(var(--u)*16) var(--body);display:flex;align-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.lpin .half.m{left:0;justify-content:flex-start;padding-left:calc(var(--u)*7)}
+.lpin .half.p{right:0;justify-content:flex-end;padding-right:calc(var(--u)*7)}
+.lpin .half:active{background:rgba(255,255,255,.12)}
+.lnum{font:800 calc(var(--u)*46)/1 var(--display);text-shadow:0 3px 10px rgba(0,0,0,.45);pointer-events:none;position:relative;font-variant-numeric:tabular-nums}
+.ldelta{position:absolute;left:50%;top:calc(50% - var(--u)*40);transform:translateX(-50%);font:700 calc(var(--u)*11) var(--body);opacity:.85;pointer-events:none}
+.lwho{position:absolute;top:calc(var(--u)*4);left:0;right:0;text-align:center;font:700 calc(var(--u)*9)/1.1 var(--body);pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 calc(var(--u)*6)}
+.lwho i{font-style:normal;font-size:1.5em;vertical-align:-.12em;margin-right:.2em}
+.lmore{position:absolute;bottom:calc(var(--u)*3);left:50%;transform:translateX(-50%);z-index:2;border:1px solid rgba(255,255,255,.4);background:rgba(0,0,0,.28);color:#fff;border-radius:99px;padding:calc(var(--u)*2.2) calc(var(--u)*6);font:700 calc(var(--u)*7.5) var(--body);cursor:pointer;white-space:nowrap}
+.lmsg{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.82);font:800 calc(var(--u)*18) var(--display);pointer-events:none;text-align:center}
+.lhub{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:20;width:50px;height:50px;border-radius:50%;border:2px solid #f6dc9a;background:#14101f;color:#f6dc9a;font-size:22px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.6)}
+.lset{max-width:420px;margin:0 auto;padding:calc(var(--topgap) + 8px) 16px 24px;display:flex;flex-direction:column;gap:14px}
+.pick{display:flex;flex-wrap:wrap;gap:8px}
+.pick button{min-width:46px;height:46px;border-radius:12px;border:2px solid var(--line);background:var(--surface);color:var(--ink);font-size:22px;cursor:pointer;padding:0 10px}
+.pick button.on{border-color:#f6dc9a;box-shadow:0 0 0 2px rgba(246,220,154,.35)}
+.pick.col button{width:46px;padding:0}
+.crow{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)}
+.crow span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crow button{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:22px;font-weight:700;cursor:pointer}
+.crow b{min-width:34px;text-align:center;font-variant-numeric:tabular-nums}
 .seg{max-width:100%}
 .seg button{padding:7px 12px}
 .chips .field{min-height:38px;padding:5px 9px;border-radius:99px;flex:0 0 auto;min-width:118px}
@@ -919,7 +954,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 12, 2:15 PM";
+const BUILD="Dec 12, 3:10 PM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
@@ -1205,12 +1240,13 @@ function readHash(){const x=location.hash.slice(1); let m;
   if((m=x.match(/^d=([\w-]+)$/))){route={v:"deck",id:"link"};openLink(m[1]);return;}
   if((m=x.match(/^deck-([a-z0-9]+)$/)))route={v:"deck",id:m[1]};
   else if(!HOSTED&&(m=x.match(/^table-([A-Z]{5})$/))){route={v:"play",id:null}; if(!table||table.code!==m[1])connectTable(m[1],false);}
-  else route={v:["search","play","decks","friends"].includes(x)?x:"home",id:null};
+  else route={v:["search","play","decks","friends","life"].includes(x)?x:"home",id:null};
   render();}
 function render(){
-  document.body.classList.toggle("at-home",route.v==="home");
-  const kids=route.v==="search"?viewSearch():route.v==="play"?viewPlay():route.v==="deck"?viewDeck():route.v==="decks"?viewDecks():route.v==="friends"?viewFriends():viewHome();
+  document.body.classList.toggle("at-home",route.v==="home"); document.body.classList.toggle("at-life",route.v==="life");
+  const kids=route.v==="search"?viewSearch():route.v==="play"?viewPlay():route.v==="deck"?viewDeck():route.v==="decks"?viewDecks():route.v==="friends"?viewFriends():route.v==="life"?viewLife():viewHome();
   $("#view").replaceChildren(...kids.flat(3).filter(Boolean));
+  if(route.v==="life")layoutLife();
 }
 function nameField(){return h("label",{class:"row note"},"Your name ",h("input",{class:"field",id:"myname",maxlength:"30",placeholder:"Shown to friends",value:myName,oninput:e=>{myName=e.target.value.trim();ls.set("sb.name",myName);sendSeat();}}));}
 function deckRow(d){const s=deckStats(d), cols=COLORS.filter(k=>s.pips[k]), v=deckValue(d);
@@ -1230,7 +1266,8 @@ function viewHome(){
       tile("Play","M8 5v14l11-7z","play",true),
       tile("Decks","M8 3h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM4 7v12a2 2 0 0 0 2 2h9","decks"),
       tile("Cards","M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14zM20.5 20.5l-4.5-4.5","search"),
-      tile("Friends","M8 11a3 3 0 1 0 0-6a3 3 0 0 0 0 6zM16.5 11a3 3 0 1 0 0-6a3 3 0 0 0 0 6zM2 20c0-3 2.7-5 6-5s6 2 6 5M15 15.2c3.6-.8 7 1.300 7 4.800","friends")),
+      tile("Friends","M8 11a3 3 0 1 0 0-6a3 3 0 0 0 0 6zM16.5 11a3 3 0 1 0 0-6a3 3 0 0 0 0 6zM2 20c0-3 2.7-5 6-5s6 2 6 5M15 15.2c3.6-.8 7 1.300 7 4.800","friends"),
+      tile("Table","M12 20.500s-7.500-4.600-7.500-10a4.200 4.200 0 0 1 7.500-2.500a4.200 4.200 0 0 1 7.500 2.500c0 5.400-7.500 10-7.500 10z","life")),
     h("button",{class:"gear",type:"button","aria-label":"Settings",onclick:sheetSettings},icon(GEAR)),
     bgOpen?h("button",{class:"gear bgb bga",style:"right:102px",type:"button","aria-label":"Previous background",text:"\u2039",onclick:()=>stepBg(-1)}):null,
     bgOpen?h("button",{class:"gear bgb bga",style:"right:58px",type:"button","aria-label":"Next background",text:"\u203a",onclick:()=>stepBg(1)}):null,
@@ -1241,6 +1278,67 @@ let bgId=ls.get("sb.bg","hall"); if(!BGS.some(b=>b.id===bgId))bgId="hall";
 let bgOpen=false;
 function stepBg(n){const i=(BGS.findIndex(b=>b.id===bgId)+n+BGS.length)%BGS.length; setBg(BGS[i].id); hint(BGS[i].n);}
 let hintT; function hint(t){const e=$("#hint"); if(!e)return; e.textContent=t; e.classList.add("on"); clearTimeout(hintT); hintT=setTimeout(()=>e.classList.remove("on"),1300);}
+
+/* ---------- in-person life counter ---------- */
+const LICONS=["\u{1F409}","\u{1F9D9}","\u{1F480}","\u{1F525}","\u{1F319}","⚔️","\u{1F6E1}️","\u{1F451}","\u{1F332}","\u{1F30A}","☀️","\u{1F987}","\u{1F43A}","\u{1F984}","\u{1F344}","⚡","\u{1F577}️","\u{1F3B2}","\u{1F441}️","\u{1F9DF}"];
+const LCOLS=["#7a2e2e","#274c7d","#2e6b45","#6a3c8a","#8a6a1e","#1f6f73","#8a3f6e","#4a4f5c"];
+const LSEATS={2:[[180],[0]],3:[[180,180],[0]],4:[[180,180],[0,0]],5:[[180,180],[90,-90],[0]],6:[[180,180],[90,-90],[0,0]]};
+let lifeS=ls.get("sb.life",null), lifeSetup={n:4,start:40}, lifeT=0;
+if(!lifeS||!Array.isArray(lifeS.players)||!LSEATS[lifeS.players.length])lifeS=null;
+function saveLife(){ls.set("sb.life",lifeS?JSON.parse(JSON.stringify(lifeS,(k,v)=>k[0]==="_"?undefined:v)):null);}
+function newLife(n,start,keep){const old=keep&&lifeS?lifeS.players:[];
+  lifeS={start,players:Array.from({length:n},(_,i)=>({name:(old[i]&&old[i].name)||"Player "+(i+1),icon:(old[i]&&old[i].icon)||LICONS[i],color:(old[i]&&old[i].color)||LCOLS[i%LCOLS.length],life:start,poison:0,cmd:{}}))}; saveLife();}
+function lifeDead(p){return p.life<=0||p.poison>=10||Object.values(p.cmd||{}).some(v=>v>=21);}
+function viewLife(){
+  if(!lifeS){const pick=(vals,key,fmt)=>h("div",{class:"pick"},vals.map(v=>h("button",{type:"button",class:lifeSetup[key]===v?"on":"","aria-pressed":String(lifeSetup[key]===v),text:fmt?fmt(v):String(v),onclick:()=>{lifeSetup[key]=v;sfx("click");render();}})));
+    return [h("div",{class:"lset"},pageHead("Playing in person"),
+      h("p",{class:"note",text:"Put the phone in the middle of the table. Everyone gets a corner that faces them, with their own life total, icon and colour."}),
+      h("h3",{text:"How many players?"}),pick([2,3,4,5,6],"n"),
+      h("h3",{text:"Starting life"}),pick([20,30,40],"start"),
+      act("Start",()=>{newLife(lifeSetup.n,lifeSetup.start,false);sfx("shuffle");render();},true))];}
+  const S=lifeS, rows=LSEATS[S.players.length]; let k=0;
+  try{ if(navigator.wakeLock&&!viewLife.lock)navigator.wakeLock.request("screen").then(l=>{viewLife.lock=l;l.addEventListener("release",()=>viewLife.lock=null);}).catch(()=>{}); }catch(e){}
+  const panel=(rot)=>{const i=k++, p=S.players[i], num=h("div",{class:"lnum",text:String(p.life)}), delta=h("div",{class:"ldelta"});
+    const bump=n=>{p.life+=n; num.textContent=String(p.life); p._d=(p._d||0)+n; delta.textContent=(p._d>0?"+":"")+p._d; clearTimeout(p._t); p._t=setTimeout(()=>{p._d=0;delta.textContent="";},1600); saveLife(); sfx("life"); if(box)box.classList.toggle("dead",lifeDead(p));}; let box=null;
+    const half=(cls,n,label)=>{let rep=0,held=0; const b=h("button",{class:"half "+cls,type:"button","aria-label":p.name+(n>0?" gains":" loses")+" 1 life",text:label});
+      const stop=()=>{clearTimeout(held);clearInterval(rep);rep=0;};
+      b.addEventListener("pointerdown",()=>{bump(n); held=setTimeout(()=>{rep=setInterval(()=>bump(n*5),420); bump(n*4);},520);});
+      ["pointerup","pointerleave","pointercancel"].forEach(ev=>b.addEventListener(ev,stop)); b.addEventListener("contextmenu",e=>e.preventDefault()); return b;};
+    const cmax=Math.max(0,...Object.values(p.cmd||{})), extra=[p.poison?"☠ "+p.poison:"",cmax?"⚔ "+cmax:""].filter(Boolean).join("  ");
+    return box=h("div",{class:"lp"+(lifeDead(p)?" dead":"")+(S.first===i?" first":""),style:"--pc:"+p.color},
+      h("div",{class:"lpin",style:"--r:"+rot+"deg","data-rot":String(rot)},half("m",-1,"−"),half("p",1,"+"),
+        h("div",{class:"lwho"},h("i",{text:p.icon}),p.name),num,delta,
+        h("button",{class:"lmore",type:"button","aria-label":"Commander damage and more for "+p.name,text:extra||"•••",onclick:()=>sheetLifePlayer(i)}),
+        S.first===i?h("div",{class:"lmsg",text:"You go first!"}):p._roll?h("div",{class:"lmsg",text:"\u{1F3B2} "+p._roll}):null));};
+  return [h("div",{class:"lifeg",style:"grid-template-rows:repeat("+rows.length+",minmax(0,1fr))"},rows.map(r=>h("div",{class:"lrow",style:"grid-template-columns:repeat("+r.length+",minmax(0,1fr))"},r.map(rot=>panel(rot))))),
+    h("button",{class:"lhub",type:"button","aria-label":"Table tools",text:"☰",onclick:sheetLifeTools})];
+}
+function layoutLife(){document.querySelectorAll(".lp").forEach(c=>{const r=c.getBoundingClientRect(), i=c.firstElementChild, side=Math.abs(Number(i.dataset.rot))===90, w=side?r.height:r.width, hh=side?r.width:r.height;
+  i.style.width=w+"px"; i.style.height=hh+"px"; i.style.setProperty("--u",(Math.min(w,hh*1.35)/100)+"px");});}
+window.addEventListener("resize",()=>{if(route.v==="life")layoutLife();});
+function sheetLifePlayer(i){const S=lifeS, p=S.players[i], again=()=>sheetLifePlayer(i);
+  const row=(label,get,set)=>{const b=h("b",{text:String(get())}); return h("div",{class:"crow"},h("span",{text:label}),h("button",{type:"button","aria-label":"Less: "+label,text:"−",onclick:()=>{set(-1);b.textContent=String(get());saveLife();sfx("drop");}}),b,h("button",{type:"button","aria-label":"More: "+label,text:"+",onclick:()=>{set(1);b.textContent=String(get());saveLife();sfx("draw");}}));};
+  openSheet(h("h2",{text:p.icon+" "+p.name}),
+    h("label",{class:"row note"},"Name ",h("input",{class:"field",maxlength:"16",value:p.name,oninput:e=>{p.name=e.target.value.trim()||"Player "+(i+1);saveLife();}})),
+    h("h3",{text:"Commander damage taken"}),
+    h("p",{class:"note",text:"Each tap also takes 1 life. 21 from one commander knocks a player out."}),
+    S.players.map((o,j)=>j===i?null:row("From "+o.icon+" "+o.name,()=>p.cmd[j]||0,n=>{const v=Math.max(0,(p.cmd[j]||0)+n); if(v!==(p.cmd[j]||0)){p.life-=n;} p.cmd[j]=v;})),
+    h("h3",{text:"Other counters"}),
+    row("Poison (10 knocks a player out)",()=>p.poison,n=>{p.poison=Math.max(0,p.poison+n);}),
+    h("h3",{text:"Icon"}),h("div",{class:"pick"},LICONS.map(c=>h("button",{type:"button",class:p.icon===c?"on":"","aria-pressed":String(p.icon===c),text:c,onclick:()=>{p.icon=c;saveLife();sfx("click");again();}}))),
+    h("h3",{text:"Colour"}),h("div",{class:"pick col"},LCOLS.map((c,n)=>h("button",{type:"button",class:p.color===c?"on":"","aria-pressed":String(p.color===c),"aria-label":"Colour "+(n+1),style:"background:"+c,onclick:()=>{p.color=c;saveLife();sfx("click");again();}}))));
+}
+function lifeFlash(fn){const S=lifeS; clearTimeout(lifeT); fn(); closeSheet(); lifeT=setTimeout(()=>{if(!lifeS)return; delete lifeS.first; lifeS.players.forEach(p=>delete p._roll); if(route.v==="life"&&!$("#sheet").classList.contains("open"))render();},4200);}
+function sheetLifeTools(){const S=lifeS;
+  openSheet(h("h2",{text:"Table tools"}),
+    h("div",{class:"acts"},
+      act("Pick who goes first",()=>lifeFlash(()=>{S.first=Math.floor(Math.random()*S.players.length);sfx("turn");}),true),
+      act("Everyone rolls a d20",()=>lifeFlash(()=>{S.players.forEach(p=>p._roll=1+Math.floor(Math.random()*20));sfx("shuffle");})),
+      act("Flip a coin",()=>{sfx("flip");toast(Math.random()<.5?"Heads":"Tails");}),
+      act("New game (reset life)",()=>{newLife(S.players.length,S.start,true);sfx("shuffle");closeSheet();}),
+      act("Change players or starting life",()=>{lifeSetup={n:S.players.length,start:S.start};lifeS=null;saveLife();closeSheet();}),
+      act("Leave the table",()=>{closeSheet();location.hash="";})));
+}
 function setBg(id){bgId=id; ls.set("sb.bg",id); sfx("flip"); if(route.v==="home"&&!$("#sheet").classList.contains("open"))render();}
 function artBox(tpl){ /* painted menu art, brought to life with glows; falls back to the drawn book */
   const box=h("div",{class:"art"}), drawn=()=>{box.replaceChildren(tpl&&tpl.content?tpl.content.cloneNode(true):"");box.classList.remove("paint");};
