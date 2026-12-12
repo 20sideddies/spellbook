@@ -350,14 +350,15 @@ body:not(.at-home) #foot{display:none}
 .at-life main{padding:0;max-width:none;height:100vh}
 @supports (height:100dvh){.at-life main{height:100dvh}}
 .at-life #view{height:100%}
-.at-life{--lt:calc(env(safe-area-inset-top,0px) + 30px)}
+.at-life{--lt:calc(max(env(safe-area-inset-top,0px),env(safe-area-inset-bottom,0px)) + 22px);--ls:22px}
+.ltable{position:fixed;left:50%;top:50%;width:100vw;height:100vh;transform:translate(-50%,-50%) rotate(var(--lrot,0deg))}
 .lframe{position:fixed;inset:0;background:radial-gradient(90% 50% at 50% 0%,#33235a,transparent 70%),radial-gradient(90% 50% at 50% 100%,#33235a,transparent 70%),#0d0916}
 .lframe::before,.lframe::after{content:"\2726\00a0\00a0\2756\00a0\00a0\2726";position:absolute;left:14px;right:14px;height:var(--lt);display:flex;align-items:flex-end;justify-content:center;padding-bottom:5px;color:#e6c477;font-size:13px;letter-spacing:.2em;text-shadow:0 0 8px rgba(246,220,154,.7);background:linear-gradient(90deg,transparent,rgba(230,196,119,.75) 18%,transparent 36%,transparent 64%,rgba(230,196,119,.75) 82%,transparent) no-repeat center calc(100% - 12px)/100% 1px}
 .lframe::before{top:0}.lframe::after{bottom:0;transform:rotate(180deg)}
-.lifeg{position:fixed;inset:var(--lt) 9px var(--lt) 9px;border-radius:22px;box-shadow:0 0 0 2px #c8963a,0 0 0 5px #171022,0 0 0 6px rgba(246,220,154,.55),0 0 26px rgba(246,220,154,.28);display:grid;gap:5px;padding:5px;background:#07060c;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.lifeg{position:fixed;inset:var(--lt) var(--ls) var(--lt) var(--ls);border-radius:22px;box-shadow:0 0 0 2px #c8963a,0 0 0 5px #171022,0 0 0 6px rgba(246,220,154,.55),0 0 26px rgba(246,220,154,.28);display:grid;gap:5px;padding:5px;background:#07060c;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 .lrow{display:grid;gap:5px;min-height:0}
 .lp{position:relative;overflow:hidden;border-radius:18px;background:var(--pc,#3a2c5e);min-width:0;min-height:0;box-shadow:0 0 0 1px rgba(246,220,154,.35)}
-.lpin::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.5),rgba(0,0,0,.15) 30%,rgba(0,0,0,.25) 60%,rgba(0,0,0,.72)),var(--art,none) center 38%/cover no-repeat;z-index:0}
+.lpin::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.5),rgba(0,0,0,.15) 30%,rgba(0,0,0,.25) 60%,rgba(0,0,0,.72)),var(--art,none) var(--ap,center 38%)/cover no-repeat;z-index:0}
 .lpin::after{content:"";position:absolute;inset:calc(var(--u)*2.2);border:calc(var(--u)*.7) solid rgba(246,220,154,.6);border-radius:calc(var(--u)*7);box-shadow:inset 0 0 calc(var(--u)*12) var(--pc),0 0 0 calc(var(--u)*.5) rgba(0,0,0,.55);pointer-events:none;z-index:1}
 .lpin>*{z-index:2}
 .lp.hit .lpin::before{animation:lhit .38s ease-out}
@@ -1000,7 +1001,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 12, 6:15 PM";
+const BUILD="Dec 12, 6:40 PM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
@@ -1377,17 +1378,22 @@ function viewLife(){
       ["pointerup","pointerleave","pointercancel"].forEach(ev=>b.addEventListener(ev,stop)); b.addEventListener("contextmenu",e=>e.preventDefault()); return b;};
     const cmax=Math.max(0,...Object.values(p.cmd||{})), extra=[p.poison?"☠ "+p.poison:"",cmax?"⚔ "+cmax:""].filter(Boolean).join("  ");
     return box=h("div",{class:"lp"+(lifeDead(p)?" dead":"")+(S.first===i?" first":"")+(p.color2?" two":""),style:"--pc:"+p.color+";--pc2:"+(p.color2||p.color)},
-      h("div",{class:"lpin"+(p.show?" shown":""),style:"--r:"+rot+"deg;--art:"+(p.cmdr&&p.cmdr.art?"url("+p.cmdr.art+")":artUrl(p.art)),"data-rot":String(rot)},half("m",-1,"−"),half("p",1,"+"),
+      h("div",{class:"lpin"+(p.show?" shown":""),style:"--r:"+rot+"deg;--art:"+(p.cmdr&&p.cmdr.art?"url("+p.cmdr.art+");--ap:center 18%":artUrl(p.art)),"data-rot":String(rot)},half("m",-1,"−"),half("p",1,"+"),
         h("button",{class:"lchev"+(p.show?" up":""),type:"button","aria-label":(p.show?"Hide":"Show")+" the name for "+p.name,"aria-expanded":String(!!p.show),onclick:()=>{p.show=!p.show;saveLife();sfx("click");render();}}),
         p.show?[h("div",{class:"lmed",text:p.icon}),h("div",{class:"lplate"},p.name,p.cmdr?h("small",{text:p.cmdr.name}):null)]:null,num,delta,lifeDead(p)?h("div",{class:"ldead",text:"\u2620 Defeated"}):null,
         h("button",{class:"lmore",type:"button","aria-label":"Commander damage and more for "+p.name,text:extra||"•••",onclick:()=>sheetLifePlayer(i)}),
         S.first===i?h("div",{class:"lmsg",text:"You go first!"}):p._roll?h("div",{class:"lmsg",text:"\u{1F3B2} "+p._roll}):null));};
-  return [h("div",{class:"lframe"}),h("div",{class:"lifeg",style:"grid-template-rows:"+rows.map(r=>rows.length>1&&S.players.length!==2&&r.length===1?"minmax(0,.62fr)":"minmax(0,1fr)").join(" ")},rows.map(r=>h("div",{class:"lrow",style:"grid-template-columns:repeat("+r.length+",minmax(0,1fr))"},r.map(rot=>panel(rot))))),
-    h("button",{class:"lhub",type:"button","aria-label":"Table tools",text:"☰",onclick:sheetLifeTools})];
+  return [h("div",{class:"ltable"},h("div",{class:"lframe"}),h("div",{class:"lifeg",style:"grid-template-rows:"+rows.map(r=>rows.length>1&&S.players.length!==2&&r.length===1?"minmax(0,.62fr)":"minmax(0,1fr)").join(" ")},rows.map(r=>h("div",{class:"lrow",style:"grid-template-columns:repeat("+r.length+",minmax(0,1fr))"},r.map(rot=>panel(rot))))),
+    h("button",{class:"lhub",type:"button","aria-label":"Table tools",text:"☰",onclick:sheetLifeTools}))];
 }
-function layoutLife(){document.querySelectorAll(".lp").forEach(c=>{const r=c.getBoundingClientRect(), i=c.firstElementChild, side=Math.abs(Number(i.dataset.rot))===90, w=side?r.height:r.width, hh=side?r.width:r.height;
+function layoutLife(){const tb=document.querySelector(".ltable"); if(!tb)return;
+  /* keep the table fixed to the phone: if the phone turns sideways, turn the table back */
+  const W=window.innerWidth, H=window.innerHeight, land=W>H&&window.matchMedia&&matchMedia("(pointer:coarse)").matches;
+  let ang=0; if(land){const a=(screen.orientation&&typeof screen.orientation.angle==="number")?screen.orientation.angle:(typeof window.orientation==="number"?window.orientation:90); ang=(a===270||a===-90)?90:-90;}
+  tb.style.width=(land?H:W)+"px"; tb.style.height=(land?W:H)+"px"; tb.style.setProperty("--lrot",ang+"deg");
+  document.querySelectorAll(".lp").forEach(c=>{const r={width:c.offsetWidth,height:c.offsetHeight}, i=c.firstElementChild, side=Math.abs(Number(i.dataset.rot))===90, w=side?r.height:r.width, hh=side?r.width:r.height;
   i.style.width=w+"px"; i.style.height=hh+"px"; const wide=w/hh>1.35; i.classList.toggle("lwide",wide); i.style.setProperty("--u",(wide?Math.min(w/150,hh/72):Math.min(w/100,hh/112))+"px");});}
-window.addEventListener("resize",()=>{if(route.v==="life")layoutLife();});
+["resize","orientationchange"].forEach(ev=>window.addEventListener(ev,()=>{if(route.v==="life"){layoutLife();setTimeout(layoutLife,350);}}));
 function sheetLifePlayer(i){const S=lifeS, p=S.players[i], again=()=>sheetLifePlayer(i);
   const row=(label,get,set)=>{const b=h("b",{text:String(get())}); return h("div",{class:"crow"},h("span",{text:label}),h("button",{type:"button","aria-label":"Less: "+label,text:"−",onclick:()=>{set(-1);b.textContent=String(get());saveLife();sfx("drop");}}),b,h("button",{type:"button","aria-label":"More: "+label,text:"+",onclick:()=>{set(1);b.textContent=String(get());saveLife();sfx("draw");}}));};
   openSheet(h("h2",{text:p.icon+" "+p.name}),
