@@ -479,9 +479,11 @@ const isBasic=c=>/\bBasic\b/.test(c.type)||/any number of cards named/i.test(c.t
 function frameOf(c){ if(c.colors.length>1)return "M"; if(c.colors.length===1)return c.colors[0]; return isLand(c)?"L":"C"; }
 function groupOf(e){
   if(e.b==="cmd")return "Commander"; if(e.b==="side")return "Sideboard";
-  const t=e.c.type; if(/\bLand\b/.test(t))return "Lands"; if(/Creature/.test(t))return "Creatures"; if(/Instant|Sorcery/.test(t))return "Instants and sorceries"; return "Other spells";
+  const t=e.c.type.split(" // ")[0];
+  if(/\bLand\b/.test(t))return "Lands"; if(/Creature/.test(t))return "Creatures"; if(/Planeswalker/.test(t))return "Planeswalkers"; if(/Instant/.test(t))return "Instants"; if(/Sorcery/.test(t))return "Sorceries";
+  if(/Artifact/.test(t))return "Artifacts"; if(/Enchantment/.test(t))return "Enchantments"; if(/Battle/.test(t))return "Battles"; return "Other";
 }
-const GROUPS=["Commander","Creatures","Instants and sorceries","Other spells","Lands","Sideboard"];
+const GROUPS=["Commander","Creatures","Planeswalkers","Instants","Sorceries","Artifacts","Enchantments","Battles","Other","Lands","Sideboard"];
 function deckStats(d){
   const s={main:0,side:0,cmd:0,lands:0,mvSum:0,spells:0,curve:[0,0,0,0,0,0,0],pips:{W:0,U:0,B:0,R:0,G:0},warn:[]};
   const copies={};
@@ -646,7 +648,7 @@ function landPlan(d,style,force){
   const w={W:0,U:0,B:0,R:0,G:0};
   for(const e of spells)for(const m of e.c.mana_cost.split(" // ")[0].matchAll(/\{([^}]+)\}/g))for(const k of COLORS)if(m[1].toUpperCase().split("/").includes(k))w[k]+=e.q*(e.c.mv<=2?1.5:1);
   const tot=COLORS.reduce((a,k)=>a+w[k],0), colors=COLORS.filter(k=>w[k]>0).sort((a,b)=>w[b]-w[a]).map(k=>({c:k,share:w[k]/tot}));
-  const lands=[], add=(name,q)=>{ if(q<1)return 0; const x=lands.find(l=>l.name===name); if(x){ if(cmdr)return 0; x.q+=q; } else lands.push({name,q}); return q; };
+  const extras=[], lands=[], add=(name,q)=>{ if(q<1)return 0; const x=lands.find(l=>l.name===name); if(x){ if(cmdr)return 0; x.q+=q; } else lands.push({name,q}); return q; };
   let used=0; const k=colors.length, max=cmdr?1:4;
   if(k===0){add("Wastes",target);used=target;}
   if(k>=2){
@@ -655,12 +657,19 @@ function landPlan(d,style,force){
     const pairs=[]; for(let i=0;i<k;i++)for(let j=i+1;j<k;j++)pairs.push({l:pairLands(colors[i].c,colors[j].c),w:colors[i].share+colors[j].share}); pairs.sort((a,b)=>b.w-a.w);
     for(const tier of style==="budget"?[3,1,5]:[0,4,2,1,3])for(const p of pairs)if(used<budget)used+=add(p.l[tier],Math.min(max,budget-used));
   }
+  if(k>=1&&style!=="budget"){ /* a few well-known utility lands that suit the deck's main colors */
+    const sh=c=>{const x=colors.find(y=>y.c===c); return x?x.share:0;}, ex=[];
+    if(sh("B")>=.45){ex.push("Urborg, Tomb of Yawgmoth"); if(cmdr)ex.push("Cabal Coffers");}
+    if(sh("G")>=.45&&cmdr)ex.push("Yavimaya, Cradle of Growth");
+    if(k===1){const castle={W:"Castle Ardenvale",U:"Castle Vantress",B:"Castle Locthwain",R:"Castle Embereth",G:"Castle Garenbrig"}[colors[0].c]; ex.push(castle); if(cmdr)ex.push("Nykthos, Shrine to Nyx","War Room");}
+    for(const nm of ex)if(target-used>k+2){used+=add(nm,(!cmdr&&/^Castle/.test(nm))?2:1); extras.push(nm);}
+  }
   if(k>=1){let left=target-used; const want=colors.map(x=>({c:x.c,f:x.share*left})), give=want.map(x=>Math.floor(x.f)); let rest=left-give.reduce((a,b)=>a+b,0);
     want.map((x,i)=>({i,r:x.f-give[i]})).sort((a,b)=>b.r-a.r).forEach(o=>{ if(rest>0){give[o.i]++;rest--;} });
     if(k>1&&left>=k)for(let i=0;i<k;i++)if(give[i]===0){const big=give.indexOf(Math.max(...give)); give[big]--; give[i]++;}
     want.forEach((x,i)=>{ if(give[i]>0){lands.push({name:BASICNAME[x.c],q:give[i]});} }); }
   const have=d.cards.filter(e=>e.b!=="side"&&isLand(e.c)).reduce((a,e)=>a+e.q,0);
-  return {target,suggested,avg,ramp,colors,lands,have,spells:n,cmdr};
+  return {target,suggested,avg,ramp,colors,lands,have,spells:n,cmdr,extras};
 }
 function checkup(d){
   const out=[], p=landPlan(d,"best"), st=deckStats(d); if(!p)return ["Add some spells first, then run the check-up again."];
@@ -788,7 +797,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 12, 5:15 AM";
+const BUILD="Dec 12, 5:35 AM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
@@ -1148,7 +1157,7 @@ function deckCards(d,ed,groups){
   gal.addEventListener("scroll",()=>{const t=Math.min(shown.length,Math.round(gal.scrollLeft/stepW())+1)+" of "+shown.length; if(t!==pos.textContent){sfx("flip");pos.textContent=t;}},{passive:true});
   gal.addEventListener("keydown",e=>{if(e.key==="ArrowRight")go(1); if(e.key==="ArrowLeft")go(-1);});
   return [...head,
-    h("div",{class:"chips"},chip("All",total,deckCat==="All",()=>{deckCat="All";render();}),groups.map(x=>chip(x.g==="Instants and sorceries"?"Spells":x.g==="Other spells"?"Other":x.g,x.es.reduce((n,e)=>n+e.q,0),deckCat===x.g,()=>{deckCat=x.g;render();}))),
+    h("div",{class:"chips"},chip("All",total,deckCat==="All",()=>{deckCat="All";render();}),groups.map(x=>chip(x.g,x.es.reduce((n,e)=>n+e.q,0),deckCat===x.g,()=>{deckCat=x.g;render();}))),
     gal,
     h("div",{class:"row",style:"justify-content:center"},h("button",{class:"btn small",type:"button","aria-label":"Previous card",text:"\u2039",onclick:()=>go(-1)}),pos,h("button",{class:"btn small",type:"button","aria-label":"Next card",text:"\u203a",onclick:()=>go(1)}))];
 }
@@ -1178,6 +1187,7 @@ function sheetLands(d,style,want){
     p.colors.length?h("div",{class:"row note"},"Your colors:",p.colors.map(x=>h("span",null,h("span",{class:"pip "+x.c,text:x.c})," "+Math.round(x.share*100)+"%"))):null,
     p.colors.length>1?h("div",{class:"seg",role:"group","aria-label":"Which lands to use"},h("button",{class:style==="best"?"on":"",type:"button","aria-pressed":String(style==="best"),text:"Best lands",onclick:()=>sheetLands(d,"best",want)}),h("button",{class:style==="budget"?"on":"",type:"button","aria-pressed":String(style==="budget"),text:"Budget lands",onclick:()=>sheetLands(d,"budget",want)})):null,
     p.colors.length>1?h("p",{class:"note",text:style==="best"?"Best uses fetch lands, shock lands and fast lands. They are the strongest and can be expensive.":"Budget uses pain lands, check lands and gain lands, which cost far less."}):null,
+    p.extras.length?h("p",{class:"note",text:"Includes utility lands that suit your colors: "+p.extras.join(", ")+". These are suggestions; swap them if they don't fit your plan."}):null,
     h("div",null,p.lands.map(l=>h("div",{class:"line"},h("span",{class:"q"},h("span",{text:l.q})),h("span",{class:"n",style:"border-left-color:var(--fL)",text:l.name})))),
     total!==size?h("p",{class:"warnline",text:"With these lands the deck is "+total+" cards. "+(total<size?"Add "+(size-total)+" more spells to reach "+size+".":"Cut "+(total-size)+" cards to get down to "+size+".")}):null,
     h("button",{class:"btn primary",type:"button",text:"Replace my lands with these",onclick:async e=>{e.target.disabled=true; e.target.textContent="Fetching lands…";
