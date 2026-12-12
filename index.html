@@ -799,7 +799,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 12, 6:15 AM";
+const BUILD="Dec 12, 6:35 AM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
@@ -890,6 +890,11 @@ const TRACKS=[
  {n:"Far Horizons",st:"calm",root:123.47,mode:"dor",bpm:56,m:4,prog:[0,3,6,0],harp:1,lead:"horn",mel:.65},
  {n:"Quiet Chapel",st:"calm",root:146.83,mode:"maj",bpm:48,m:4,prog:[0,3,4,0,5,1,4,0],choir:1,lead:"horn",mel:.45},
  {n:"Fields of Gold Wheat",st:"calm",root:220,mode:"mix",bpm:64,m:3,prog:[0,6,3,0],harp:1,lead:"flute",mel:.75},
+ {n:"First Light on the Marsh",st:"calm",root:130.81,mode:"maj",bpm:46,m:4,prog:[0,5,3,4,0,5,1,4],lead:"piano",mel:.6},
+ {n:"Old Roads",st:"calm",root:146.83,mode:"dor",bpm:50,m:4,prog:[0,6,3,0,5,6,3,0],lead:"piano",choir:1,mel:.55},
+ {n:"Starlit Tundra",st:"calm",root:110,mode:"aeo",bpm:44,m:3,prog:[0,5,6,0,3,5,4,0],lead:"piano",choir:1,mel:.5},
+ {n:"Homecoming",st:"calm",root:174.61,mode:"lyd",bpm:52,m:4,prog:[0,4,5,0,3,1,4,0],lead:"horn",harp:1,choir:1,mel:.6},
+ {n:"Lanterns on the Water",st:"calm",root:164.81,mode:"maj",bpm:48,m:3,prog:[0,3,5,4],lead:"piano",harp:1,mel:.65},
  {n:"Hearthfire Reel",st:"tav",root:146.83,mode:"mix",bpm:104,six:1,prog:[0,0,6,0,0,3,4,0],drum:1,bass:1,mel:.85,pl:[0,2,1,0,2,1]},
  {n:"The Bard's Table",st:"tav",root:196,mode:"maj",bpm:96,prog:[0,3,0,4,0,3,4,0],drum:1,bass:1,mel:.8,pl:[0,1,2,1,0,1,2,1]},
  {n:"Mead Hall Evening",st:"tav",root:130.81,mode:"mix",bpm:100,prog:[0,3,6,0],drum:1,bass:1,mel:.75,pl:[0,2,1,2,0,2,1,2]},
@@ -912,7 +917,7 @@ function makeMotif(tr,idx){ /* a four-bar tune that belongs to this track */
   const A=bar(),B=bar(),C=bar(true); return calm?[A,B,A,C]:[A,A,B,C];
 }
 function env(g,t,a,dur,rel,v){g.gain.setValueAtTime(.0001,t); g.gain.linearRampToValueAtTime(v,t+a); g.gain.setValueAtTime(v,t+Math.max(a,dur)); g.gain.linearRampToValueAtTime(.0001,t+Math.max(a,dur)+rel);}
-function strings(f,t,dur,vol){const c=AU.ctx,lp=c.createBiquadFilter(),g=c.createGain(); lp.type="lowpass"; lp.frequency.value=Math.min(1700,f*5+500); lp.Q.value=.4; env(g,t,Math.min(1.3,dur*.45),dur,1.6,vol); lp.connect(g); g.connect(AU.bus);
+function strings(f,t,dur,vol){const c=AU.ctx,lp=c.createBiquadFilter(),g=c.createGain(); lp.type="lowpass"; lp.frequency.value=Math.min(1300,f*4+380); lp.Q.value=.4; env(g,t,Math.min(1.8,dur*.5),dur,2.2,vol); lp.connect(g); g.connect(AU.bus);
   for(const cents of [-8,0,7]){const o=c.createOscillator(); o.type="sawtooth"; o.frequency.value=f*Math.pow(2,cents/1200); o.connect(lp); o.start(t); o.stop(t+dur+1.8);}}
 function horn(f,t,dur,vol){const c=AU.ctx,lp=c.createBiquadFilter(),g=c.createGain(),l=c.createOscillator(),lg=c.createGain(); lp.type="lowpass"; lp.frequency.value=1500; env(g,t,.14,dur,.5,vol); lp.connect(g); g.connect(AU.bus);
   l.frequency.value=4.8; lg.gain.setValueAtTime(0,t); lg.gain.linearRampToValueAtTime(f*.007,t+Math.min(.8,dur)); l.connect(lg); l.start(t); l.stop(t+dur+.7);
@@ -921,6 +926,9 @@ function flute(f,t,dur,vol){const c=AU.ctx,g=c.createGain(),l=c.createOscillator
   l.frequency.value=5.3; lg.gain.setValueAtTime(0,t); lg.gain.linearRampToValueAtTime(f*.008,t+Math.min(.5,dur)); l.connect(lg); lg.connect(o.frequency); env(g,t,.06,dur,.25,vol); o.connect(g); o2.connect(g2); g2.connect(g); g.connect(AU.bus);
   const n=c.createBufferSource(),nf=c.createBiquadFilter(),ng=c.createGain(); n.buffer=AU.noise; n.loop=true; nf.type="bandpass"; nf.frequency.value=f*2; nf.Q.value=3; env(ng,t,.03,Math.min(dur,.25),.2,vol*.5); n.connect(nf); nf.connect(ng); ng.connect(AU.bus);
   for(const x of [o,o2,l,n]){x.start(t); x.stop(t+dur+.5);}}
+function piano(f,t,dur,vol){const c=AU.ctx,lp=c.createBiquadFilter(),g=c.createGain(), d=Math.max(2.4,dur+1.6); lp.type="lowpass"; lp.frequency.setValueAtTime(Math.min(5200,f*7),t); lp.frequency.exponentialRampToValueAtTime(Math.max(500,f*1.6),t+d*.7);
+  g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(vol,t+.008); g.gain.exponentialRampToValueAtTime(vol*.35,t+.35); g.gain.exponentialRampToValueAtTime(.0001,t+d); lp.connect(g); g.connect(AU.bus);
+  for(const [ty,m,v,cents] of [["triangle",1,1,-3],["triangle",1,.8,4],["sine",2,.35,0],["sine",3,.12,0],["sine",4,.05,0]]){const o=c.createOscillator(),og=c.createGain(); o.type=ty; o.frequency.value=f*m*Math.pow(2,cents/1200); og.gain.value=v; o.connect(og); og.connect(lp); o.start(t); o.stop(t+d+.05);}}
 function choir(f,t,dur,vol){const c=AU.ctx,bp=c.createBiquadFilter(),g=c.createGain(); bp.type="bandpass"; bp.frequency.value=780; bp.Q.value=1.1; env(g,t,dur*.5,dur,2,vol); bp.connect(g); g.connect(AU.bus);
   for(const cents of [-10,6]){const o=c.createOscillator(); o.type="triangle"; o.frequency.value=f*Math.pow(2,cents/1200); o.connect(bp); o.start(t); o.stop(t+dur+2.2);}}
 function pluck(f,t,dur,vol){for(const [m,v,ty] of [[1,vol,"triangle"],[2,vol*.35,"sine"],[3,vol*.12,"sine"]]){const c=AU.ctx,o=c.createOscillator(),g=c.createGain(); o.type=ty; o.frequency.value=f*m; g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(v,t+.005); g.gain.exponentialRampToValueAtTime(.0001,t+dur/m); o.connect(g); g.connect(AU.bus); o.start(t); o.stop(t+dur+.05);}}
@@ -932,8 +940,9 @@ function musicStep(tr,n,t){
   if(tr.st==="calm"){
     const bd=sd*spb, low=tr.root>150?-1:0;
     if(pos===0){strings(degF(tr,ch,-1+low+(tr.root<115?1:0)),t,bd,.075); for(const d of [ch,ch+4,ch+9])strings(degF(tr,d,low+1),t,bd,.04); if(tr.choir&&bar%4>=2)for(const d of [ch+7,ch+11])choir(degF(tr,d,low+1),t,bd,.06);}
-    if(tr.harp&&(bar%8!==7)){const seq=[ch,ch+4,ch+7,ch+9,ch+11,ch+9,ch+7,ch+4]; pluck(degF(tr,seq[pos%seq.length],low+1),t,2.2,.05);}
-    if(m!=null){const oct=low+(tr.lead==="horn"?1:2); (tr.lead==="horn"?horn:flute)(degF(tr,ch+m,oct),t,sd*len*.97,tr.lead==="horn"?.11:.1);}
+    if(tr.harp&&(bar%8!==7)){const seq=[ch,ch+4,ch+7,ch+9,ch+11,ch+9,ch+7,ch+4]; pluck(degF(tr,seq[pos%seq.length],low+1),t,2.4,.036);}
+    if(m!=null){ if(tr.lead==="piano"){piano(degF(tr,ch+m,low+2),t,sd*len,.16); if(pos===0)piano(degF(tr,ch+m,low+1),t+.02,sd*len,.07);} else {const oct=low+(tr.lead==="horn"?1:2); (tr.lead==="horn"?horn:flute)(degF(tr,ch+m,oct),t,sd*len*.97,tr.lead==="horn"?.11:.1);} }
+    if(tr.lead==="piano"&&pos===0){piano(degF(tr,ch,low),t,sd*spb,.1); piano(degF(tr,ch+4,low),t+sd,sd*spb,.06);}
     return;
   }
   const tones=[ch,ch+2,ch+4,ch+7];
@@ -945,7 +954,7 @@ function musicStep(tr,n,t){
 }
 function pickTrack(){const pool=TRACKS.map((t,i)=>i).filter(i=>(AU.shuffle===true||TRACKS[i].st===AU.shuffle)&&i!==AU.cur); return pool.length?pool[Math.floor(Math.random()*pool.length)]:AU.cur;}
 function musicStart(){const c=actx(); if(!c)return; const tr=TRACKS[AU.cur], calm=tr.st==="calm"; AU.spb=calm?tr.m*2:(tr.six?6:8); AU.stepDur=calm?60/tr.bpm/2:(tr.six?60/tr.bpm/3:60/tr.bpm/2); AU.n=0; AU.next=c.currentTime+.2; AU.began=c.currentTime; AU.motif=makeMotif(tr,AU.cur);
-  AU.send.gain.setTargetAtTime(calm?.75:.3,c.currentTime,.3); clearInterval(AU.timer); AU.timer=setInterval(musicPump,170);}
+  AU.send.gain.setTargetAtTime(calm?.95:.3,c.currentTime,.3); clearInterval(AU.timer); AU.timer=setInterval(musicPump,170);}
 function musicPump(){const c=AU.ctx; if(!c||!AU.mus||c.state!=="running")return; if(AU.next<c.currentTime)AU.next=c.currentTime+.06;
   while(AU.next<c.currentTime+.7){
     if(AU.shuffle&&AU.n>0&&AU.n%(AU.spb*4)===0&&c.currentTime-AU.began>150){AU.cur=pickTrack(); const t0=AU.next+2.5; musicStart(); AU.next=t0; return;}
