@@ -8,8 +8,8 @@
 <meta name="theme-color" content="#0e0b16">
 <meta name="apple-mobile-web-app-title" content="Spellbook">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="apple-touch-icon" href="art/icon.png">
-<link rel="icon" type="image/png" href="art/icon.png">
+<link rel="apple-touch-icon" href="art/icon.png?4">
+<link rel="icon" type="image/png" href="art/icon.png?4">
 <title>Spellbook</title>
 <meta name="claude:search" content="Spellbook is a deck workbench and playtester for Magic: The Gathering. Search cards, build decks with a mana curve and deck checks, then playtest on a dark card table with a fanned hand, stacked lands, drag-to-play with land and mana rules, mulligans and no clock. Similar to a deck builder app or a digital card game table.">
 <meta name="description" content="Build Magic: The Gathering decks, playtest them with no clock, share them by link, and test against a friend live.">
@@ -284,8 +284,8 @@ body:not(.at-home) #foot{display:none}
 .gname{font:600 17px/1.2 var(--display);text-align:center;overflow-wrap:anywhere}
 .gcard .q{display:flex;align-items:center;gap:10px;font-variant-numeric:tabular-nums}
 .gcard .q button{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-weight:700;font-size:18px;cursor:pointer}
-.home .art.paint::after{background:linear-gradient(rgba(14,11,22,0) 0%,rgba(14,11,22,0) 62%,rgba(14,11,22,.8) 86%,#0e0b16 100%)}
-.artin{position:absolute;left:50%;top:41%;width:max(100vw,calc(100vh*.558));aspect-ratio:900/1613;transform:translate(-50%,-50%);animation:breathe 14s ease-in-out infinite alternate}
+.home .art.paint::after{background:linear-gradient(rgba(14,11,22,0) 0%,rgba(14,11,22,0) 60%,rgba(14,11,22,.85) 80%,#0e0b16 86%)}
+.artin{position:absolute;left:50%;top:27%;width:max(116vw,calc(100vh*.648));aspect-ratio:900/1613;transform:translate(-50%,-50%);animation:breathe 14s ease-in-out infinite alternate}
 .artin img{width:100%;height:100%;display:block}
 .artin i{position:absolute;display:block;border-radius:50%;transform:translate(-50%,-50%);mix-blend-mode:screen;pointer-events:none}
 .artin .fl{width:17%;aspect-ratio:1;background:radial-gradient(circle,rgba(255,220,140,.6),rgba(255,160,50,0) 62%);animation:flick2 .8s ease-in-out infinite alternate}
@@ -316,7 +316,9 @@ body:not(.at-home) #foot{display:none}
 /* keep everything clear of the strip at the top of the screen that the iPhone blurs behind its status bar */
 :root{--topgap:calc(env(safe-area-inset-top,0px) + 38px)}
 .top{padding-top:var(--topgap)!important}
-.home{padding-top:calc(env(safe-area-inset-top,0px) + 4px)!important}
+.home{padding-top:calc(env(safe-area-inset-top,0px) + 46px)!important}
+.home .gear.bgb{top:calc(var(--topgap) + 154px);width:38px;height:38px;right:14px}
+.home .gear.bgb svg{width:20px;height:20px}
 .ts-head{padding-top:var(--topgap)!important}
 .ts .ts-body{padding-top:var(--topgap)}
 .gear{top:var(--topgap)}
@@ -912,7 +914,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 12, 5:10 AM";
+const BUILD="Dec 12, 5:25 AM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
@@ -1118,6 +1120,8 @@ function setVol(kind,v){v=Math.max(0,Math.min(1,v)); if(kind==="m"){AU.mvol=v;ls
 function sheetSettings(){
   const again=sheetSettings, slider=(id,label,val,fn)=>h("label",{class:"vol",for:id},h("span",{text:label}),h("input",{id,type:"range",min:"0",max:"100",value:String(Math.round(val*100)),oninput:e=>fn(Number(e.target.value)/100)}));
   openSheet(h("h2",{text:"Settings"}),
+    h("h3",{text:"Menu background"}),
+    h("div",{class:"chips",style:"justify-content:flex-start"},BGS.map(b=>h("button",{class:"chip"+(b.id===bgId?" on":""),type:"button","aria-pressed":String(b.id===bgId),text:b.n,onclick:()=>{setBg(b.id);again();}}))),
     h("h3",{text:"Music"}),
     h("div",{class:"acts"},act("Music: "+(AU.mus?"On":"Off"),()=>{setMusic(!AU.mus);again();},AU.mus),h("p",{class:"note",style:"align-self:center",text:AU.mus?"Now playing: "+(AU.kind==="song"&&SONGS.length?SONGS[AU.songCur].n:TRACKS[AU.cur].n):"Pick a track to start"})),
     slider("mvol","Music volume",AU.mvol,v=>setVol("m",v)),
@@ -1216,19 +1220,23 @@ function viewHome(){
   const art=document.querySelector("#t-book"), cv=h("canvas",{"aria-hidden":"true"});
   setTimeout(()=>motes(cv),0);
   return [h("div",{class:"home"},artBox(art),cv,
-    h("div",null,h("div",{class:"logo"},"Spell",h("i",{text:"book"})),h("p",{class:"tagline",text:"Build a deck. Play it."})),
+    h("div",null,h("div",{class:"logo"},"Spell",h("i",{text:"book"}))),
     h("div",{class:"menu"},
       tile("Play","M8 5v14l11-7z","play",true),
       tile("Decks","M8 3h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM4 7v12a2 2 0 0 0 2 2h9","decks"),
       tile("Cards","M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14zM20.5 20.5l-4.5-4.5","search"),
       tile("Friends","M8 11a3 3 0 1 0 0-6a3 3 0 0 0 0 6zM16.5 11a3 3 0 1 0 0-6a3 3 0 0 0 0 6zM2 20c0-3 2.7-5 6-5s6 2 6 5M15 15.2c3.6-.8 7 1.300 7 4.800","friends")),
-    h("button",{class:"gear",type:"button","aria-label":"Settings",onclick:sheetSettings},icon(GEAR)))];
+    h("button",{class:"gear",type:"button","aria-label":"Settings",onclick:sheetSettings},icon(GEAR)),
+    h("button",{class:"gear bgb",type:"button","aria-label":"Change the background picture",onclick:()=>{const i=(BGS.findIndex(b=>b.id===bgId)+1)%BGS.length; setBg(BGS[i].id); toast("Background: "+BGS[i].n);}},icon("M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM3 16l5-5l4 4l3-3l6 6M15.5 9.500a1 1 0 1 0 0-.01")))];
 }
+const BGS=[{id:"hall",n:"Night hall",f:"art/menu.jpg?3"},{id:"chandelier",n:"Chandeliers",f:"art/bg-chandelier.jpg"},{id:"tealgold",n:"Teal and gold",f:"art/bg-tealgold.jpg"},{id:"silver",n:"Silver moonlight",f:"art/bg-silver.jpg"},{id:"candle",n:"Golden candlelight",f:"art/bg-candle.jpg"},{id:"starry",n:"Starry dome",f:"art/bg-starry.jpg"},{id:"snowy",n:"Snowy fireplace",f:"art/bg-snowy.jpg"},{id:"emerald",n:"Emerald pages",f:"art/bg-emerald.jpg"},{id:"crimson",n:"Crimson banners",f:"art/bg-crimson.jpg"}];
+let bgId=ls.get("sb.bg","hall"); if(!BGS.some(b=>b.id===bgId))bgId="hall";
+function setBg(id){bgId=id; ls.set("sb.bg",id); sfx("flip"); if(route.v==="home"&&!$("#sheet").classList.contains("open"))render();}
 function artBox(tpl){ /* painted menu art, brought to life with glows; falls back to the drawn book */
   const box=h("div",{class:"art"}), drawn=()=>{box.replaceChildren(tpl&&tpl.content?tpl.content.cloneNode(true):"");box.classList.remove("paint");};
-  const im=h("img",{src:"art/menu.jpg?3",alt:"",draggable:"false"}); im.addEventListener("error",drawn);
+  const bg=BGS.find(b=>b.id===bgId)||BGS[0], im=h("img",{src:bg.f,alt:"",draggable:"false"}); im.addEventListener("error",drawn);
   box.classList.add("paint");
-  box.append(h("div",{class:"artin"},im,h("i",{class:"mg"}),h("i",{class:"fl",style:"left:16.7%;top:42.6%;width:13%"}),h("i",{class:"fl",style:"left:30%;top:47.6%;width:10%;animation-delay:.3s"}),h("i",{class:"fl",style:"left:69.3%;top:47.6%;width:10%;animation-delay:.55s"}),h("i",{class:"fl",style:"left:83.3%;top:42.2%;width:13%;animation-delay:.2s"})));
+  box.append(h("div",{class:"artin"},im,bg.id==="hall"?[h("i",{class:"mg"}),h("i",{class:"fl",style:"left:16.7%;top:42.6%;width:13%"}),h("i",{class:"fl",style:"left:30%;top:47.6%;width:10%;animation-delay:.3s"}),h("i",{class:"fl",style:"left:69.3%;top:47.6%;width:10%;animation-delay:.55s"}),h("i",{class:"fl",style:"left:83.3%;top:42.2%;width:13%;animation-delay:.2s"})]:null));
   return box;
 }
 function motes(cv){ /* drifting motes of light behind the menu */
