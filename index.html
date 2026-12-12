@@ -361,6 +361,13 @@ body:not(.at-home) #foot{display:none}
 @keyframes lheal{0%{box-shadow:inset 0 0 0 999px rgba(60,220,120,.5)}100%{box-shadow:inset 0 0 0 999px rgba(60,220,120,0)}}
 .lp.hit .lnum,.lp.heal .lnum{animation:lpop .3s ease-out}
 @keyframes lpop{0%{transform:scale(1.22)}100%{transform:scale(1)}}
+.lplate small{display:block;font:600 .72em/1.15 var(--body);color:#fff;opacity:.9;letter-spacing:0;overflow:hidden;text-overflow:ellipsis}
+.lp.two{box-shadow:0 0 0 2px var(--pc2)}
+.lp.two .lmed{background:linear-gradient(135deg,var(--pc),var(--pc2))}
+.lp.two .lpin::after{box-shadow:inset calc(var(--u)*6) 0 calc(var(--u)*12) calc(var(--u)*-4) var(--pc),inset calc(var(--u)*-6) 0 calc(var(--u)*12) calc(var(--u)*-4) var(--pc2),0 0 0 calc(var(--u)*.5) rgba(0,0,0,.55)}
+.cres{display:flex;flex-direction:column;gap:6px}
+.cres button{display:flex;align-items:center;gap:10px;text-align:left;padding:6px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;font:600 15px var(--body)}
+.cres img{width:64px;height:47px;object-fit:cover;border-radius:8px;flex:none}
 .lmed{position:absolute;top:calc(var(--u)*6);left:50%;transform:translateX(-50%);width:calc(var(--u)*24);height:calc(var(--u)*24);border-radius:50%;display:grid;place-items:center;font-size:calc(var(--u)*14);background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--pc) 80%,#fff),var(--pc) 60%,#000 130%);border:calc(var(--u)*1) solid #f6dc9a;box-shadow:0 calc(var(--u)*1.2) calc(var(--u)*4) rgba(0,0,0,.6),0 0 calc(var(--u)*8) var(--pc);pointer-events:none}
 .lplate{position:absolute;top:calc(var(--u)*32);left:50%;transform:translateX(-50%);max-width:82%;padding:calc(var(--u)*1.2) calc(var(--u)*6);border-radius:99px;background:linear-gradient(180deg,rgba(20,14,30,.92),rgba(20,14,30,.75));border:calc(var(--u)*.5) solid rgba(246,220,154,.7);color:#f6dc9a;font:700 calc(var(--u)*8.5)/1.2 var(--display);letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 .lp.dead .lpin::before{filter:grayscale(1) brightness(.5)}
@@ -970,7 +977,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 12, 3:45 PM";
+const BUILD="Dec 12, 4:15 PM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
@@ -1304,7 +1311,20 @@ const A2Z="ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 function profCode(p){return p.name+"-"+A2Z[Math.max(0,LICONS.indexOf(p.icon))]+A2Z[Math.max(0,LCOLS.indexOf(p.color))]+A2Z[BGS.findIndex(b=>b.id===p.art)+1];}
 function profParse(t){const m=String(t||"").trim().match(/^(.{1,16})-([A-Za-z])([A-Za-z])([A-Za-z])$/); if(!m)return null; const ix=c=>A2Z.indexOf(c.toUpperCase()), ic=LICONS[ix(m[2])], co=LCOLS[ix(m[3])], a=ix(m[4]); if(!ic||!co||a>BGS.length)return null; return {name:m[1].trim(),icon:ic,color:co,art:a?BGS[a-1].id:""};}
 let profiles=ls.get("sb.profiles",[]); if(!Array.isArray(profiles))profiles=[];
-function saveProfile(p){const q={name:p.name,icon:p.icon,color:p.color,art:p.art||""}, i=profiles.findIndex(x=>x.name.toLowerCase()===q.name.toLowerCase()); if(i>=0)profiles[i]=q; else profiles.push(q); profiles=profiles.slice(-30); ls.set("sb.profiles",profiles);}
+function saveProfile(p){const q={name:p.name,icon:p.icon,color:p.color,art:p.art||""}, i=profiles.findIndex(x=>x.name.toLowerCase()===q.name.toLowerCase());
+  if(p.color2)q.color2=p.color2; if(p.cmdr)q.cmdr=p.cmdr; const seen=new Set(); q.cmdrs=[...(p.cmdrs||[]),...(i>=0&&profiles[i].cmdrs||[])].filter(x=>x&&x.name&&!seen.has(x.name)&&seen.add(x.name)).slice(0,12);
+  if(i>=0)profiles[i]=q; else profiles.push(q); profiles=profiles.slice(-30); ls.set("sb.profiles",profiles);}
+const MCOL={W:"#b9a56a",U:"#2a5b9a",B:"#4a3d57",R:"#9a3327",G:"#2f7a48"};
+function setCmdr(p,c){ if(!c){delete p.cmdr; delete p.color2; return;} p.cmdr={name:c.name,art:c.art||"",ci:(c.ci||[]).filter(k=>MCOL[k])};
+  const ci=p.cmdr.ci; p.color=ci.length?MCOL[ci[0]]:"#5a5f6c"; if(ci.length>1)p.color2=MCOL[ci[ci.length-1]]; else delete p.color2;
+  p.cmdrs=[p.cmdr,...(p.cmdrs||[]).filter(x=>x.name!==c.name)].slice(0,12); }
+function cmdrFromCard(c){return {name:c.name,art:c.img?String(c.img).replace(/\/(normal|small|large|png)\//,"/art_crop/"):"",ci:c.colors||[]};}
+let cmdrT=0;
+function cmdrSearch(q,box,pick){clearTimeout(cmdrT); if(q.trim().length<2){box.replaceChildren();return;}
+  cmdrT=setTimeout(async()=>{ try{ const r=await fetch("https://api.scryfall.com/cards/search?order=edhrec&q="+encodeURIComponent("is:commander "+q.trim())); const j=r.ok?await r.json():{data:[]};
+      const list=(j.data||[]).slice(0,8).map(c=>{const iu=c.image_uris||(c.card_faces&&c.card_faces[0]&&c.card_faces[0].image_uris)||{}; return {name:c.name,art:iu.art_crop||"",ci:c.color_identity||[]};});
+      box.replaceChildren(...(list.length?list.map(c=>h("button",{type:"button",onclick:()=>pick(c)},c.art?h("img",{src:c.art,alt:"",loading:"lazy"}):null,h("span",{text:c.name}))):[h("p",{class:"note",text:"No commanders found with that name."})]));
+    }catch(e){box.replaceChildren(h("p",{class:"note",text:"Couldn\u2019t reach the card search. Check your connection."}));} },300);}
 const LSEATS={2:[[180],[0]],3:[[180,180],[0]],4:[[180,180],[0,0]],5:[[180,180],[90,-90],[0]],6:[[180,180],[90,-90],[0,0]]};
 let lifeS=ls.get("sb.life",null), lifeSetup={n:4,start:40}, lifeT=0;
 if(!lifeS||!Array.isArray(lifeS.players)||!LSEATS[lifeS.players.length])lifeS=null;
@@ -1328,9 +1348,9 @@ function viewLife(){
       b.addEventListener("pointerdown",()=>{bump(n); held=setTimeout(()=>{rep=setInterval(()=>bump(n*5),420); bump(n*4);},520);});
       ["pointerup","pointerleave","pointercancel"].forEach(ev=>b.addEventListener(ev,stop)); b.addEventListener("contextmenu",e=>e.preventDefault()); return b;};
     const cmax=Math.max(0,...Object.values(p.cmd||{})), extra=[p.poison?"☠ "+p.poison:"",cmax?"⚔ "+cmax:""].filter(Boolean).join("  ");
-    return box=h("div",{class:"lp"+(lifeDead(p)?" dead":"")+(S.first===i?" first":""),style:"--pc:"+p.color},
-      h("div",{class:"lpin",style:"--r:"+rot+"deg;--art:"+artUrl(p.art),"data-rot":String(rot)},half("m",-1,"−"),half("p",1,"+"),
-        h("div",{class:"lmed",text:p.icon}),h("div",{class:"lplate",text:p.name}),num,delta,lifeDead(p)?h("div",{class:"ldead",text:"\u2620 Defeated"}):null,
+    return box=h("div",{class:"lp"+(lifeDead(p)?" dead":"")+(S.first===i?" first":"")+(p.color2?" two":""),style:"--pc:"+p.color+";--pc2:"+(p.color2||p.color)},
+      h("div",{class:"lpin",style:"--r:"+rot+"deg;--art:"+(p.cmdr&&p.cmdr.art?"url("+p.cmdr.art+")":artUrl(p.art)),"data-rot":String(rot)},half("m",-1,"−"),half("p",1,"+"),
+        h("div",{class:"lmed",text:p.icon}),h("div",{class:"lplate"},p.name,p.cmdr?h("small",{text:p.cmdr.name}):null),num,delta,lifeDead(p)?h("div",{class:"ldead",text:"\u2620 Defeated"}):null,
         h("button",{class:"lmore",type:"button","aria-label":"Commander damage and more for "+p.name,text:extra||"•••",onclick:()=>sheetLifePlayer(i)}),
         S.first===i?h("div",{class:"lmsg",text:"You go first!"}):p._roll?h("div",{class:"lmsg",text:"\u{1F3B2} "+p._roll}):null));};
   return [h("div",{class:"lifeg",style:"grid-template-rows:repeat("+rows.length+",minmax(0,1fr))"},rows.map(r=>h("div",{class:"lrow",style:"grid-template-columns:repeat("+r.length+",minmax(0,1fr))"},r.map(rot=>panel(rot))))),
@@ -1343,6 +1363,12 @@ function sheetLifePlayer(i){const S=lifeS, p=S.players[i], again=()=>sheetLifePl
   const row=(label,get,set)=>{const b=h("b",{text:String(get())}); return h("div",{class:"crow"},h("span",{text:label}),h("button",{type:"button","aria-label":"Less: "+label,text:"−",onclick:()=>{set(-1);b.textContent=String(get());saveLife();sfx("drop");}}),b,h("button",{type:"button","aria-label":"More: "+label,text:"+",onclick:()=>{set(1);b.textContent=String(get());saveLife();sfx("draw");}}));};
   openSheet(h("h2",{text:p.icon+" "+p.name}),
     h("label",{class:"row note"},"Name ",h("input",{class:"field",maxlength:"16",value:p.name,oninput:e=>{p.name=e.target.value.trim()||"Player "+(i+1);saveLife();}})),
+    h("h3",{text:"Commander"}),
+    p.cmdr?h("div",{class:"cres"},h("button",{type:"button",onclick:()=>{setCmdr(p,null);saveLife();again();}},p.cmdr.art?h("img",{src:p.cmdr.art,alt:""}):null,h("span",{text:p.cmdr.name+" (tap to remove)"}))):h("p",{class:"note",text:"Pick a commander and their art becomes this player\u2019s panel, with colours to match."}),
+    (()=>{const mine=(p.cmdrs||[]).filter(x=>!p.cmdr||x.name!==p.cmdr.name), dk=[...decks.values()].map(d=>d.cards.find(e=>e.b==="cmd")).filter(Boolean).map(e=>cmdrFromCard(e.c)).filter((c,n,a)=>a.findIndex(x=>x.name===c.name)===n&&(!p.cmdr||c.name!==p.cmdr.name));
+      const chips=(list)=>h("div",{class:"chips",style:"justify-content:flex-start"},list.map(c=>h("button",{class:"chip",type:"button",text:c.name,onclick:()=>{setCmdr(p,c);saveLife();sfx("pick");again();}})));
+      return [mine.length?[h("p",{class:"sect",text:p.name+"\u2019s commanders"}),chips(mine)]:null, dk.length?[h("p",{class:"sect",text:"From the decks on this phone"}),chips(dk)]:null];})(),
+    HOSTED?null:(()=>{const box=h("div",{class:"cres"}); return [h("label",{class:"row note"},"Find ",h("input",{class:"field",type:"search",placeholder:"Type a commander\u2019s name",autocomplete:"off",oninput:e=>cmdrSearch(e.target.value,box,c=>{setCmdr(p,c);saveLife();sfx("pick");again();})})),box];})(),
     h("h3",{text:"Commander damage taken"}),
     h("p",{class:"note",text:"Each tap also takes 1 life. 21 from one commander knocks a player out."}),
     S.players.map((o,j)=>j===i?null:row("From "+o.icon+" "+o.name,()=>p.cmd[j]||0,n=>{const v=Math.max(0,(p.cmd[j]||0)+n); if(v!==(p.cmd[j]||0)){p.life-=n;} p.cmd[j]=v;})),
@@ -1356,7 +1382,7 @@ function sheetLifePlayer(i){const S=lifeS, p=S.players[i], again=()=>sheetLifePl
     h("label",{class:"row note"},"Load a code ",h("input",{class:"field",id:"pcode",maxlength:"22",placeholder:"Kevin-CFL",autocapitalize:"off",autocomplete:"off"}),h("button",{class:"btn small",type:"button",text:"Load",onclick:()=>{const q=profParse($("#pcode").value); if(!q){toast("That code doesn\u2019t look right. It should be a name, a dash, then three letters.");return;} Object.assign(p,q); saveProfile(q); saveLife(); sfx("pick"); again();}})),
     h("h3",{text:"Background"}),h("div",{class:"pick art"},h("button",{type:"button",class:"none"+(!p.art?" on":""),"aria-pressed":String(!p.art),text:"Plain",onclick:()=>{p.art="";saveLife();sfx("click");again();}}),BGS.map((b,n)=>h("button",{type:"button",class:p.art===b.id?"on":"","aria-pressed":String(p.art===b.id),"aria-label":b.n,style:"background-position:"+(n*5)+"% 0",onclick:()=>{p.art=b.id;saveLife();sfx("click");again();}}))),
     h("h3",{text:"Icon"}),h("div",{class:"pick"},LICONS.map(c=>h("button",{type:"button",class:p.icon===c?"on":"","aria-pressed":String(p.icon===c),text:c,onclick:()=>{p.icon=c;saveLife();sfx("click");again();}}))),
-    h("h3",{text:"Colour"}),h("div",{class:"pick col"},LCOLS.map((c,n)=>h("button",{type:"button",class:p.color===c?"on":"","aria-pressed":String(p.color===c),"aria-label":"Colour "+(n+1),style:"background:"+c,onclick:()=>{p.color=c;saveLife();sfx("click");again();}}))));
+    h("h3",{text:"Colour"}),h("div",{class:"pick col"},LCOLS.map((c,n)=>h("button",{type:"button",class:p.color===c?"on":"","aria-pressed":String(p.color===c),"aria-label":"Colour "+(n+1),style:"background:"+c,onclick:()=>{p.color=c;delete p.color2;saveLife();sfx("click");again();}}))));
 }
 function lifeFlash(fn){const S=lifeS; clearTimeout(lifeT); fn(); closeSheet(); lifeT=setTimeout(()=>{if(!lifeS)return; delete lifeS.first; lifeS.players.forEach(p=>delete p._roll); if(route.v==="life"&&!$("#sheet").classList.contains("open"))render();},4200);}
 function sheetLifeTools(){const S=lifeS;
