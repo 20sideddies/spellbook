@@ -329,6 +329,10 @@ body:not(.at-home) #foot{display:none}
 #sheet .chips{flex:0 0 auto;flex-wrap:wrap;overflow:visible}
 #sheet .acts,#sheet .vol,#sheet h3,#sheet details{flex:0 0 auto}
 #nexttrack{position:fixed;right:12px;top:calc(var(--topgap) + 52px);z-index:35;width:38px;height:38px;border-radius:50%;border:1px solid rgba(246,220,154,.35);background:rgba(14,11,22,.5);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);color:#f6dc9a;font:700 15px var(--body);cursor:pointer;padding:0;letter-spacing:-1px}
+.seg{max-width:100%}
+.seg button{padding:7px 12px}
+.chips .field{min-height:38px;padding:5px 9px;border-radius:99px;flex:0 0 auto;min-width:118px}
+.chips .chip:has(.pip){padding:7px 9px}
 .ts{overflow:hidden}
 .ts-body{gap:8px;padding:8px;background:radial-gradient(110% 70% at 50% 100%,#2c2050,#0e0b16 70%)}
 .myside{flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:10px;min-height:0}
@@ -623,6 +627,59 @@ function commitPlay(g,x,from,r){
   const msg=r.land?"Played "+x.c.name+" as your land for the turn.":"Cast "+x.c.name+(r.forced?" without checking the cost":paid?", tapping "+paid+" for mana":"")+(spell?". It resolves and goes to your graveyard.":".");
   glog(g,msg); return msg;
 }
+/* ---------- optimize: land count and land choice ---------- */
+const BASICNAME={W:"Plains",U:"Island",B:"Swamp",R:"Mountain",G:"Forest"};
+/* per color pair: [shock land, check land, fast land, pain land, fetch land, gain land] */
+const PAIRLANDS={WU:["Hallowed Fountain","Glacial Fortress","Seachrome Coast","Adarkar Wastes","Flooded Strand","Tranquil Cove"],UB:["Watery Grave","Drowned Catacomb","Darkslick Shores","Underground River","Polluted Delta","Dismal Backwater"],
+ BR:["Blood Crypt","Dragonskull Summit","Blackcleave Cliffs","Sulfurous Springs","Bloodstained Mire","Bloodfell Caves"],RG:["Stomping Ground","Rootbound Crag","Copperline Gorge","Karplusan Forest","Wooded Foothills","Rugged Highlands"],
+ GW:["Temple Garden","Sunpetal Grove","Razorverge Thicket","Brushland","Windswept Heath","Blossoming Sands"],WB:["Godless Shrine","Isolated Chapel","Concealed Courtyard","Caves of Koilos","Marsh Flats","Scoured Barrens"],
+ UR:["Steam Vents","Sulfur Falls","Spirebluff Canal","Shivan Reef","Scalding Tarn","Swiftwater Cliffs"],BG:["Overgrown Tomb","Woodland Cemetery","Blooming Marsh","Llanowar Wastes","Verdant Catacombs","Jungle Hollow"],
+ RW:["Sacred Foundry","Clifftop Retreat","Inspiring Vantage","Battlefield Forge","Arid Mesa","Wind-Scarred Crag"],GU:["Breeding Pool","Hinterland Harbor","Botanical Sanctum","Yavimaya Coast","Misty Rainforest","Thornwood Falls"]};
+const pairLands=(a,b)=>PAIRLANDS[a+b]||PAIRLANDS[b+a];
+function landPlan(d,style){
+  const spells=d.cards.filter(e=>e.b!=="side"&&!isLand(e.c)), n=spells.reduce((a,e)=>a+e.q,0); if(!n)return null;
+  const avg=spells.reduce((a,e)=>a+e.c.mv*e.q,0)/n;
+  const ramp=spells.filter(e=>e.c.mv<=2&&/(\badd \{|add one mana|search your library for (a|an|up to \w+) (basic )?(\w+ )?(land|plains|island|swamp|mountain|forest)|draw (a|two) cards?)/i.test(e.c.text)).reduce((a,e)=>a+e.q,0);
+  const cmdr=d.format==="commander"||(d.format==="free"&&n>70);
+  const target=Math.max(cmdr?30:17,Math.min(cmdr?42:28,Math.round(cmdr?31.42+3.13*avg-.28*ramp:19.59+1.9*avg-.28*ramp)));
+  const w={W:0,U:0,B:0,R:0,G:0};
+  for(const e of spells)for(const m of e.c.mana_cost.split(" // ")[0].matchAll(/\{([^}]+)\}/g))for(const k of COLORS)if(m[1].toUpperCase().split("/").includes(k))w[k]+=e.q*(e.c.mv<=2?1.5:1);
+  const tot=COLORS.reduce((a,k)=>a+w[k],0), colors=COLORS.filter(k=>w[k]>0).sort((a,b)=>w[b]-w[a]).map(k=>({c:k,share:w[k]/tot}));
+  const lands=[], add=(name,q)=>{ if(q<1)return 0; const x=lands.find(l=>l.name===name); if(x){ if(cmdr)return 0; x.q+=q; } else lands.push({name,q}); return q; };
+  let used=0; const k=colors.length, max=cmdr?1:4;
+  if(k===0){add("Wastes",target);used=target;}
+  if(k>=2){
+    const budget=Math.round(target*(k===2?(cmdr?.32:.5):(cmdr?.55:.7)));
+    if(cmdr){for(const nm of style==="budget"?["Command Tower","Evolving Wilds","Terramorphic Expanse","Path of Ancestry"]:["Command Tower","Exotic Orchard","Path of Ancestry"])if(used<budget)used+=add(nm,1);}
+    const pairs=[]; for(let i=0;i<k;i++)for(let j=i+1;j<k;j++)pairs.push({l:pairLands(colors[i].c,colors[j].c),w:colors[i].share+colors[j].share}); pairs.sort((a,b)=>b.w-a.w);
+    for(const tier of style==="budget"?[3,1,5]:[0,4,2,1,3])for(const p of pairs)if(used<budget)used+=add(p.l[tier],Math.min(max,budget-used));
+  }
+  if(k>=1){let left=target-used; const want=colors.map(x=>({c:x.c,f:x.share*left})), give=want.map(x=>Math.floor(x.f)); let rest=left-give.reduce((a,b)=>a+b,0);
+    want.map((x,i)=>({i,r:x.f-give[i]})).sort((a,b)=>b.r-a.r).forEach(o=>{ if(rest>0){give[o.i]++;rest--;} });
+    if(k>1&&left>=k)for(let i=0;i<k;i++)if(give[i]===0){const big=give.indexOf(Math.max(...give)); give[big]--; give[i]++;}
+    want.forEach((x,i)=>{ if(give[i]>0){lands.push({name:BASICNAME[x.c],q:give[i]});} }); }
+  const have=d.cards.filter(e=>e.b!=="side"&&isLand(e.c)).reduce((a,e)=>a+e.q,0);
+  return {target,avg,ramp,colors,lands,have,spells:n,cmdr};
+}
+function checkup(d){
+  const out=[], p=landPlan(d,"best"), st=deckStats(d); if(!p)return ["Add some spells first, then run the check-up again."];
+  out.push(p.have===p.target?"Land count looks right: "+p.have+" lands for an average mana value of "+p.avg.toFixed(2)+".":"You have "+p.have+" lands. For an average mana value of "+p.avg.toFixed(2)+(p.ramp?" and "+p.ramp+" cheap ramp or card-draw spells":"")+", about "+p.target+" is the usual number.");
+  if(p.avg>(p.cmdr?3.8:3.4))out.push("The curve is top-heavy (average mana value "+p.avg.toFixed(2)+"). Swapping a few expensive cards for cheaper ones will make early turns smoother.");
+  if(p.avg<1.7&&!p.cmdr)out.push("The curve is very low. That's fine for an aggressive deck, but make sure it has enough power to finish games.");
+  const src={W:0,U:0,B:0,R:0,G:0}; let ls=0; for(const e of d.cards)if(e.b!=="side"&&isLand(e.c)){const m=manaOf(e.c); ls+=e.q; if(m)for(const k of COLORS)if(m.opts.includes(k))src[k]+=e.q;}
+  if(ls)for(const x of p.colors){const have=src[x.c]/ls; if(have<x.share-.18&&x.share>.15)out.push(BASICNAME[x.c]+"-type mana is short: "+Math.round(x.share*100)+"% of your colored costs need it, but only "+Math.round(have*100)+"% of your lands make it.");}
+  const cre=d.cards.filter(e=>e.b!=="side"&&/Creature/.test(e.c.type)).reduce((a,e)=>a+e.q,0); if(cre===0&&p.spells>10)out.push("There are no creatures. That can work, but check the deck has a way to win.");
+  for(const w of st.warn)out.push(w);
+  if(out.length===1&&p.have===p.target)out.push("Nothing else stands out.");
+  return out;
+}
+function buildQuery(text,mode,colors,mv){ /* turn the search box and filters into a Scryfall search */
+  const t=String(text).replace(/["“”]/g,"").trim(), parts=[];
+  if(t){ if(mode==="text")parts.push('o:"'+t+'"'); else if(mode==="type")parts.push(...t.split(/\s+/).map(w=>"t:"+w)); else if(mode==="any")parts.push('(name:"'+t+'" or o:"'+t+'" or t:"'+t+'")'); else parts.push(t); }
+  if(colors&&colors.length)parts.push("c>="+colors.join("").toLowerCase());
+  if(mv==="1")parts.push("mv<=1"); else if(mv==="6")parts.push("mv>=6"); else if(mv)parts.push("mv="+mv);
+  return parts.join(" ");
+}
 /*ENDPURE*/
 
 const $=s=>document.querySelector(s);
@@ -667,16 +724,16 @@ async function fetchCards(keys){ /* keys: card names or Scryfall ids */
   return got;
 }
 const netError=()=>HOSTED?"The card lookup didn't come back. Try again in a moment.":"Couldn't reach the Scryfall card database. Check your internet connection and try again.";
-let searchSeq=0;
+let searchSeq=0, sMode=ls.get("sb.smode","name"), sColors=[], sMv="";
 async function runSearch(q,typing){
-  q=q.trim(); lastQuery=q; const id=++searchSeq;
-  if(q.length<2){results=null;drawResults();return;}
+  q=q.trim(); lastQuery=q; const id=++searchSeq, query=buildQuery(q,sMode,sColors,sMv);
+  if(q.length<2&&!(sColors.length||sMv)||!query){results=null;drawResults();return;}
   if(!typing||!results){results={q,cards:results?results.cards:[],note:HOSTED?"Looking up cards…":"Searching…"};drawResults();}
   try{
-    if(HOSTED){const cs=await askCards("Find up to 12 real cards that best match this search. It may be a card name, part of a name, or a description of what the player wants: "+JSON.stringify(q.slice(0,200))); if(id!==searchSeq)return; results={q,cards:cs,note:cs.length?"":"No cards matched. Try a different name."};}
-    else{const j=await sf("/cards/search?order=edhrec&q="+encodeURIComponent(q)); if(id!==searchSeq)return;
+    if(HOSTED){const cs=await askCards("Find up to 12 real cards that best match this search"+(sMode==="text"?" (cards whose rules text contains these words)":sMode==="type"?" (cards of this type or creature type)":"")+(sColors.length?", only cards that are "+sColors.join("")+" colored":"")+(sMv?", with mana value "+(sMv==="1"?"0 or 1":sMv==="6"?"6 or more":sMv):"")+". It may be a card name, part of a name, or a description of what the player wants: "+JSON.stringify(q.slice(0,200))); if(id!==searchSeq)return; results={q,cards:cs,note:cs.length?"":"No cards matched. Try a different name."};}
+    else{const j=await sf("/cards/search?order=edhrec&q="+encodeURIComponent(query)); if(id!==searchSeq)return;
       const cards=(j.data||[]).map(fromScryfall).filter(Boolean); cards.forEach(remember);
-      results={q,cards:cards.slice(0,60),note:!cards.length?"No cards match “"+q+"” yet. Keep typing, or check the spelling.":(j.total_cards>60?"Showing the 60 most played of "+j.total_cards+" matches. Keep typing to narrow it down.":"")};}
+      results={q,cards:cards.slice(0,60),note:!cards.length?"No cards match yet. Keep typing, check the spelling, or loosen the filters.":(j.total_cards>60?"Showing the 60 most played of "+j.total_cards+" matches. Keep typing to narrow it down.":"")};}
   }catch(e){ if(id!==searchSeq)return; results={q,cards:[],note:netError()}; }
   drawResults();
 }
@@ -730,7 +787,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 12, 3:40 AM";
+const BUILD="Dec 12, 4:05 AM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
@@ -1021,7 +1078,7 @@ function viewDeck(){
   return [pageHead("",  "decks","Decks"),...head,
     h("div",{class:"row"},act("Play",()=>{startGame(d);location.hash=table?"table-"+table.code:"play";},true),
       ed?act("Add cards",()=>{activeDeck=d.id;ls.set("sb.active",d.id);location.hash="search";}):act(d.where==="link"?"Save to my decks":"Copy to my decks",()=>copyDeck(d)),
-      d.cards.length?act("Share",()=>shareDeck(d)):null, ed?act("Paste a list",()=>sheetImport(d)):null, act("Copy list",()=>copyText(listText(d),"Deck list copied.")), ed?act("Delete",()=>sheetDelete(d)):null),
+      d.cards.length?act("Share",()=>shareDeck(d)):null, ed?act("Optimize",()=>sheetOptimize(d)):null, ed?act("Paste a list",()=>sheetImport(d)):null, act("Copy list",()=>copyText(listText(d),"Deck list copied.")), ed?act("Delete",()=>sheetDelete(d)):null),
     h("div",{class:"panel stack"},
       h("div",{class:"stats"},[[s.total,"cards"],[s.lands,"lands"],[s.avg.toFixed(2),"avg mana value"],[s.side,"sideboard"],[val?money(val):"—","est. value"]].map(([n,l])=>h("div",{class:"stat"},h("b",{text:n}),h("span",{text:l})))),
       s.warn.map(w=>h("p",{class:"warnline",text:w})),
@@ -1070,6 +1127,30 @@ function sheetDeckCard(d,e,ed){ /* big view of a deck card; swipe left and right
     return [x.b!=="main"?act("Move to main deck",mv("main")):null,x.b!=="side"?act("Move to sideboard",mv("side")):null,x.b!=="cmd"?act("Make commander",mv("cmd")):null,act("Remove from deck",()=>{d.cards.splice(d.cards.indexOf(x),1);saveDeck(d);closeSheet();})]; };
   openViewer(list,Math.max(0,list.indexOf(e)),"deck",null,acts);
 }
+function sheetOptimize(d){
+  openSheet(h("h2",{text:"Optimize "+d.name}),h("p",{class:"note",text:"Tools that look at your whole deck and suggest improvements. Nothing changes until you approve it."}),
+    h("div",{class:"acts"},act("Optimize lands",()=>sheetLands(d,"best"),true),act("Deck check-up",()=>openSheet(h("h2",{text:"Deck check-up"}),checkup(d).map(t=>h("p",{text:t}))))));
+}
+function sheetLands(d,style){
+  const p=landPlan(d,style);
+  if(!p){openSheet(h("h2",{text:"Optimize lands"}),h("p",{text:"Add your spells first. The land count and colors are worked out from what the deck needs to cast."}));return;}
+  const total=p.spells+p.lands.reduce((a,l)=>a+l.q,0), size=p.cmdr?100:60;
+  openSheet(h("h2",{text:"Optimize lands"}),
+    h("div",{class:"stats"},[[p.target,"lands suggested"],[p.have,"lands now"],[p.avg.toFixed(2),"avg mana value"],[total,"cards after"]].map(([n,l])=>h("div",{class:"stat"},h("b",{text:n}),h("span",{text:l})))),
+    h("p",{class:"note",text:"Land count uses Frank Karsten's formula from winning decklists"+(p.ramp?", lowered for your "+p.ramp+" cheap ramp or card-draw spells":"")+". Colors follow the mana symbols in your costs, with cheap spells counted more."}),
+    p.colors.length?h("div",{class:"row note"},"Your colors:",p.colors.map(x=>h("span",null,h("span",{class:"pip "+x.c,text:x.c})," "+Math.round(x.share*100)+"%"))):null,
+    p.colors.length>1?h("div",{class:"seg",role:"group","aria-label":"Which lands to use"},h("button",{class:style==="best"?"on":"",type:"button","aria-pressed":String(style==="best"),text:"Best lands",onclick:()=>sheetLands(d,"best")}),h("button",{class:style==="budget"?"on":"",type:"button","aria-pressed":String(style==="budget"),text:"Budget lands",onclick:()=>sheetLands(d,"budget")})):null,
+    p.colors.length>1?h("p",{class:"note",text:style==="best"?"Best uses fetch lands, shock lands and fast lands. They are the strongest and can be expensive.":"Budget uses pain lands, check lands and gain lands, which cost far less."}):null,
+    h("div",null,p.lands.map(l=>h("div",{class:"line"},h("span",{class:"q"},h("span",{text:l.q})),h("span",{class:"n",style:"border-left-color:var(--fL)",text:l.name})))),
+    total!==size?h("p",{class:"warnline",text:"With these lands the deck is "+total+" cards. "+(total<size?"Add "+(size-total)+" more spells to reach "+size+".":"Cut "+(total-size)+" cards to get down to "+size+".")}):null,
+    h("button",{class:"btn primary",type:"button",text:"Replace my lands with these",onclick:async e=>{e.target.disabled=true; e.target.textContent="Fetching lands…";
+      const names=p.lands.map(l=>l.name).filter(n=>!cache.has(n.toLowerCase()));
+      try{ if(names.length)await fetchCards(names); }catch(err){toast(netError());e.target.disabled=false;e.target.textContent="Replace my lands with these";return;}
+      const missing=p.lands.filter(l=>!cache.has(l.name.toLowerCase())).map(l=>l.name);
+      d.cards=d.cards.filter(x=>x.b==="side"||!isLand(x.c));
+      for(const l of p.lands){const c=cache.get(l.name.toLowerCase()); if(c)d.cards.push({q:l.q,b:"main",c});}
+      saveDeck(d); sfx("land"); closeSheet(); toast("Land base updated."+(missing.length?" Couldn't find: "+missing.join(", ")+".":"")); }}));
+}
 function sheetImport(d){const st=h("p",{class:"note",text:"One card per line, like: 4 Lightning Bolt. A line saying Sideboard or Commander starts that section."});
   openSheet(h("h2",{text:"Paste a deck list"}),st,h("textarea",{class:"field",id:"importbox",placeholder:"4 Lightning Bolt\n20 Mountain\n\nSideboard\n2 Smash to Smithereens"}),act("Add these cards",e=>{e.target.disabled=true;importList(d,$("#importbox").value,st).finally(()=>{e.target.disabled=false;});},true));}
 function sheetDelete(d){openSheet(h("h2",{text:"Delete "+d.name+"?"}),h("p",{class:"note",text:"This can't be undone."}),act("Delete deck",()=>{$("#sheet").classList.remove("open");deleteDeck(d);},true));}
@@ -1077,12 +1158,17 @@ function addTo(c,b){const t=targetDeck();addCard(t,c,b);toast(c.name+" added to 
 let typeT=0;
 function viewSearch(){
   const my=[...decks.values()].filter(mine).sort((a,b)=>b.updated-a.updated); const d=decks.get(activeDeck);
+  const again=fn=>{fn(); clearTimeout(typeT); render(); runSearch(lastQuery);};
   return [pageHead("Cards"),
     HOSTED?h("p",{class:"lead center"},"This is the preview inside Claude, where card lookups use Claude. The real app searches the full card database with pictures: ",h("a",{href:"https://20sideddies.github.io/spellbook/",style:"color:var(--accent)",text:"open Spellbook"}),"."):null,
     h("form",{class:"row",onsubmit:e=>{e.preventDefault();clearTimeout(typeT);runSearch($("#q").value);}},
-      h("input",{class:"field",id:"q",style:"flex:1;font-size:18px",type:"search",autocomplete:"off",autocapitalize:"off",spellcheck:"false",placeholder:"Type a card name","aria-label":"Search cards",value:lastQuery,
+      h("input",{class:"field",id:"q",style:"flex:1;font-size:18px",type:"search",autocomplete:"off",autocapitalize:"off",spellcheck:"false",placeholder:sMode==="text"?"Words on the card":sMode==="type"?"Type, like goblin":sMode==="any"?"Anything":"Card name","aria-label":"Search cards",value:lastQuery,
         oninput:e=>{lastQuery=e.target.value; if(HOSTED)return; clearTimeout(typeT); const v=e.target.value; typeT=setTimeout(()=>runSearch(v,true),320);}}),
       HOSTED?h("button",{class:"btn primary",type:"submit",text:"Search"}):null),
+    h("div",{class:"seg",role:"group","aria-label":"What to search"},[["name","Name"],["text","Rules text"],["type","Type"],["any","Anything"]].map(([v,t])=>h("button",{class:sMode===v?"on":"",type:"button","aria-pressed":String(sMode===v),text:t,onclick:()=>again(()=>{sMode=v;ls.set("sb.smode",v);})}))),
+    h("div",{class:"chips"},COLORS.map(k=>h("button",{class:"chip"+(sColors.includes(k)?" on":""),type:"button","aria-pressed":String(sColors.includes(k)),"aria-label":BASICNAME[k]+" color",onclick:()=>again(()=>{sColors=sColors.includes(k)?sColors.filter(x=>x!==k):[...sColors,k];})},h("span",{class:"pip "+k,style:"margin:0",text:k}))),
+      h("select",{class:"field",id:"smv","aria-label":"Mana value",onchange:e=>again(()=>{sMv=e.target.value;})},[["","Any cost"],["1","0\u20131 mana"],["2","2 mana"],["3","3 mana"],["4","4 mana"],["5","5 mana"],["6","6+ mana"]].map(([v,t])=>h("option",{value:v,selected:sMv===v,text:t})))),
+    h("p",{class:"note center",text:sMode==="text"?"Finds every card with those words in its rules text, like graveyard or draw a card.":sMode==="type"?"Finds cards by type or creature type, like goblin, dragon or legendary artifact.":sMode==="any"?"Looks in the name, the rules text and the type line.":"Finds cards by name."}),
     h("div",{class:"row",style:"justify-content:center"},h("label",{class:"note",for:"addto",text:"Add to"}),h("select",{class:"field",id:"addto",onchange:e=>{if(e.target.value==="new"){newDeck();render();}else{activeDeck=e.target.value;ls.set("sb.active",activeDeck);}}},
       my.map(x=>h("option",{value:x.id,selected:d&&x.id===d.id,text:x.name})),h("option",{value:"new",selected:!my.length,text:"A new deck"}))),
     h("div",{class:"stack",id:"sres","aria-live":"polite"},resultNodes())];
