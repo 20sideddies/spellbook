@@ -657,8 +657,8 @@ async function runSearch(q,typing){
 function resultNodes(){
   if(!results)return [h("p",{class:"note center",text:HOSTED?"The first search asks your permission to use Claude.":"Start typing a card name and matches appear as you go."})];
   return [results.note?h("p",{class:"note center",text:results.note}):null,
-    h("div",{class:"grid"},results.cards.map(c=>h("div",{class:"cell"},
-      h("button",{class:"pic",type:"button","aria-label":"Details for "+c.name,onclick:()=>openSheet(bigCard(c),h("div",{class:"acts"},act("Add to deck",()=>addTo(c),true),act("Add to sideboard",()=>addTo(c,"side"))))},cardImg(c,false,true)),
+    h("div",{class:"grid"},results.cards.map((c,i)=>h("div",{class:"cell"},
+      h("button",{class:"pic",type:"button","aria-label":"Details for "+c.name,onclick:()=>openViewer(results.cards.map(k=>({c:k})),i,"search",null,x=>[act("Add to deck",()=>addTo(x.c),true),act("Add to sideboard",()=>addTo(x.c,"side"))])},cardImg(c,false,true)),
       act("Add",()=>addTo(c),true))))].filter(Boolean);
 }
 function drawResults(){const el=$("#sres"); if(el&&route.v==="search")el.replaceChildren(...resultNodes());}
@@ -910,9 +910,13 @@ function deckCards(d,ed,groups){
     gal,
     h("div",{class:"row",style:"justify-content:center"},h("button",{class:"btn small",type:"button","aria-label":"Previous card",text:"\u2039",onclick:()=>go(-1)}),pos,h("button",{class:"btn small",type:"button","aria-label":"Next card",text:"\u203a",onclick:()=>go(1)}))];
 }
-function sheetDeckCard(d,e,ed){
-  const mv=b=>()=>{const t=d.cards.find(x=>x!==e&&x.b===b&&x.c.name===e.c.name); if(t){t.q=Math.min(99,t.q+e.q);d.cards.splice(d.cards.indexOf(e),1);} else e.b=b; saveDeck(d);closeSheet();};
-  openSheet(bigCard(e.c),ed?h("div",{class:"acts"},e.b!=="main"?act("Move to main deck",mv("main")):null,e.b!=="side"?act("Move to sideboard",mv("side")):null,e.b!=="cmd"?act("Make commander",mv("cmd")):null,act("Remove from deck",()=>{d.cards.splice(d.cards.indexOf(e),1);saveDeck(d);closeSheet();})):null);
+function deckOrder(d){return GROUPS.flatMap(g=>d.cards.filter(e=>groupOf(e)===g).sort((a,b)=>a.c.mv-b.c.mv||a.c.name.localeCompare(b.c.name)));}
+function sheetDeckCard(d,e,ed){ /* big view of a deck card; swipe left and right through the rest of the deck */
+  const list=deckOrder(d).filter(x=>deckMode!=="pics"||deckCat==="All"||groupOf(x)===deckCat||x===e);
+  const acts=x=>{ if(!ed)return [];
+    const mv=b=>()=>{const t=d.cards.find(y=>y!==x&&y.b===b&&y.c.name===x.c.name); if(t){t.q=Math.min(99,t.q+x.q);d.cards.splice(d.cards.indexOf(x),1);} else x.b=b; saveDeck(d);closeSheet();};
+    return [x.b!=="main"?act("Move to main deck",mv("main")):null,x.b!=="side"?act("Move to sideboard",mv("side")):null,x.b!=="cmd"?act("Make commander",mv("cmd")):null,act("Remove from deck",()=>{d.cards.splice(d.cards.indexOf(x),1);saveDeck(d);closeSheet();})]; };
+  openViewer(list,Math.max(0,list.indexOf(e)),"deck",null,acts);
 }
 function sheetImport(d){const st=h("p",{class:"note",text:"One card per line, like: 4 Lightning Bolt. A line saying Sideboard or Commander starts that section."});
   openSheet(h("h2",{text:"Paste a deck list"}),st,h("textarea",{class:"field",id:"importbox",placeholder:"4 Lightning Bolt\n20 Mountain\n\nSideboard\n2 Smash to Smithereens"}),act("Add these cards",e=>{e.target.disabled=true;importList(d,$("#importbox").value,st).finally(()=>{e.target.disabled=false;});},true));}
@@ -995,13 +999,13 @@ function cardActions(x,zone){
   else if(zone==="gy"||zone==="ex"){mv("To hand","hand",null,true);mv("To battlefield","bf");mv(zone==="gy"?"Exile":"To graveyard",zone==="gy"?"ex":"gy");mv("Top of library","lib","top");}
   return A;
 }
-function openViewer(list,idx,zone,note){
+function openViewer(list,idx,zone,note,actsFn){
   const acts=h("div",{class:"acts"}), info=h("div",{class:"stack"}), GAP=12;
   const sc=h("div",{class:"vw",tabindex:"0","aria-label":"Card viewer"},list.map(x=>h("div",null,h("div",{class:"bigc"},cardImg(x.c,false,true)))));
   let cur=-1;
   const show=i=>{i=Math.max(0,Math.min(list.length-1,i)); if(i===cur)return; cur=i; const x=list[i];
-    info.replaceChildren(...[list.length>1?h("p",{class:"note",text:(i+1)+" of "+list.length+": "+x.c.name}):null,note?h("p",{class:"note",text:note}):null,h("details",null,h("summary",{class:"note",text:"Card text"}),cardFace(x.c))].filter(Boolean));
-    acts.replaceChildren(...cardActions(x,zone));};
+    info.replaceChildren(...[list.length>1?h("p",{class:"note center",text:(i+1)+" of "+list.length+": "+(x.q?x.q+" \u00d7 ":"")+x.c.name}):null,note?h("p",{class:"note",text:note}):null,h("details",null,h("summary",{class:"note",text:"Card text"}),cardFace(x.c))].filter(Boolean));
+    acts.replaceChildren(...(actsFn?actsFn(x):cardActions(x,zone)).filter(Boolean));};
   const go=i=>{sc.scrollTo({left:i*(sc.clientWidth+GAP),behavior:"smooth"});show(i);};
   let st=0; sc.addEventListener("scroll",()=>{clearTimeout(st);st=setTimeout(()=>show(Math.round(sc.scrollLeft/(sc.clientWidth+GAP))),90);});
   sc.addEventListener("keydown",e=>{if(e.key==="ArrowRight")go(cur+1); if(e.key==="ArrowLeft")go(cur-1);});
