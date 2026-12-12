@@ -918,7 +918,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 12, 12:50 PM";
+const BUILD="Dec 12, 1:30 PM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
@@ -1001,7 +1001,7 @@ function sfx(name){
   }}catch(e){}
 }
 /* ---------- recorded songs: add entries here as {n:"Title", f:"music/file.mp3"} ---------- */
-const SONGS=[{n:"The Bard's Tale",f:"music/the-bards-tale.mp3",by:"RandomMind"}];
+const SONGS=[{n:"The Bard's Tale",f:"music/the-bards-tale.mp3?2",by:"RandomMind"},{n:"The Old Tower Inn",f:"music/old-tower-inn.mp3",by:"RandomMind"},{n:"King's Feast",f:"music/kings-feast.mp3",by:"RandomMind"},{n:"Minstrel Dance",f:"music/minstrel-dance.mp3",by:"RandomMind"},{n:"Market Day",f:"music/market-day.mp3",by:"RandomMind"},{n:"Harvest Season",f:"music/harvest-season.mp3",by:"RandomMind"},{n:"Rejoicing",f:"music/rejoicing.mp3",by:"RandomMind"},{n:"Exploration",f:"music/exploration.mp3",by:"RandomMind"},{n:"Rising Moon",f:"music/rising-moon.mp3",by:"RandomMind"},{n:"Lament for a Warrior's Soul",f:"music/lament.mp3",by:"RandomMind"}];
 AU.kind=SONGS.length?ls.get("sb.kind","song"):"synth"; AU.songCur=0; AU.songShuffle=ls.get("sb.songshuffle",true);
 function nextSong(seq){ if(SONGS.length<2)return 0; if(seq||!AU.songShuffle)return (AU.songCur+1)%SONGS.length; let k=AU.songCur; while(k===AU.songCur)k=Math.floor(Math.random()*SONGS.length); return k; }
 function songPlay(i){const c=actx(); if(!c||!SONGS[i])return; clearInterval(AU.timer); AU.timer=0; cutMusic(false);
