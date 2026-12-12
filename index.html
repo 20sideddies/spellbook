@@ -316,7 +316,7 @@ body:not(.at-home) #foot{display:none}
 /* keep everything clear of the strip at the top of the screen that the iPhone blurs behind its status bar */
 :root{--topgap:calc(env(safe-area-inset-top,0px) + 38px)}
 .top{padding-top:var(--topgap)!important}
-.home{padding-top:var(--topgap)!important}
+.home{padding-top:calc(env(safe-area-inset-top,0px) + 4px)!important}
 .ts-head{padding-top:var(--topgap)!important}
 .ts .ts-body{padding-top:var(--topgap)}
 .gear{top:var(--topgap)}
@@ -799,7 +799,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 12, 6:05 AM";
+const BUILD="Dec 12, 6:15 AM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
