@@ -799,7 +799,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 12, 7:00 AM";
+const BUILD="Dec 12, 7:25 AM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
@@ -826,7 +826,8 @@ function pc(x,onTap,noPeek){ /* a card on the table: hold it to see it big, wher
 }
 
 /* ---------- sheet ---------- */
-function openSheet(...kids){const b=$("#sheetbox"); b.replaceChildren(...kids.flat(3).filter(Boolean),h("button",{class:"btn",type:"button",onclick:closeSheet,text:"Close"})); b.scrollTop=0; $("#sheet").classList.add("open");}
+function openSheet(...kids){const b=$("#sheetbox"), list=kids.flat(3).filter(Boolean), title=list[0]&&list[0].tagName==="H2"?list[0].textContent:"", same=$("#sheet").classList.contains("open")&&title&&b.dataset.t===title, keep=b.scrollTop;
+  b.replaceChildren(...list,h("button",{class:"btn",type:"button",onclick:closeSheet,text:"Close"})); b.dataset.t=title; b.scrollTop=same?keep:0; $("#sheet").classList.add("open");}
 function closeSheet(){$("#sheet").classList.remove("open"); render();}
 $("#sheet").addEventListener("click",e=>{if(e.target.id==="sheet")closeSheet();});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("#sheet").classList.contains("open"))closeSheet();});
@@ -877,6 +878,17 @@ function sfx(name){
     case "open": tone(293.66,t,.9,"sine",.08,AU.swet); tone(440,t+.1,.9,"sine",.07,AU.swet); tone(587.33,t+.2,1,"sine",.06,AU.swet); break;
   }}catch(e){}
 }
+/* ---------- recorded songs: add entries here as {n:"Title", f:"music/file.mp3"} ---------- */
+const SONGS=[];
+AU.kind=SONGS.length?ls.get("sb.kind","song"):"synth"; AU.songCur=0; AU.songShuffle=ls.get("sb.songshuffle",true);
+function nextSong(seq){ if(SONGS.length<2)return 0; if(seq||!AU.songShuffle)return (AU.songCur+1)%SONGS.length; let k=AU.songCur; while(k===AU.songCur)k=Math.floor(Math.random()*SONGS.length); return k; }
+function songPlay(i){const c=actx(); if(!c||!SONGS[i])return; clearInterval(AU.timer); AU.timer=0; cutMusic(false);
+  if(!AU.el){AU.el=new Audio(); AU.el.preload="auto"; AU.el.setAttribute("playsinline","");
+    AU.el.addEventListener("ended",()=>{ if(AU.mus&&AU.kind==="song")songPlay(nextSong()); });
+    AU.el.addEventListener("error",()=>{ if(AU.mus&&AU.kind==="song")toast("Couldn't load that song. Check your connection."); });
+    try{AU.elSrc=c.createMediaElementSource(AU.el); AU.elGain=c.createGain(); AU.elSrc.connect(AU.elGain); AU.elGain.connect(AU.master);}catch(e){} }
+  AU.songCur=i; ls.set("sb.song",i); if(AU.elGain)AU.elGain.gain.value=AU.mvol; AU.el.src=SONGS[i].f; const p=AU.el.play(); if(p&&p.catch)p.catch(()=>{}); toast("\u266a "+SONGS[i].n); }
+function setSong(i){AU.kind="song"; ls.set("sb.kind","song"); if(i==="shuffle"){AU.songShuffle=true; i=nextSong();} else AU.songShuffle=false; ls.set("sb.songshuffle",AU.songShuffle); AU.mus=true; ls.set("sb.music",true); AU.started=true; if(AU.own)setOwn(false); songPlay(i); }
 /* ---------- music: peaceful orchestral pieces and tavern tunes, played by the app ---------- */
 const MODES={maj:[0,2,4,5,7,9,11],dor:[0,2,3,5,7,9,10],mix:[0,2,4,5,7,9,10],aeo:[0,2,3,5,7,8,10],lyd:[0,2,4,6,7,9,11]};
 const TRACKS=[
@@ -974,25 +986,30 @@ function musicPump(){const c=AU.ctx; if(!c||!AU.mus||c.state!=="running")return;
     if(AU.shuffle&&AU.n>0&&AU.n%(AU.spb*4)===0&&c.currentTime-AU.began>150){AU.cur=pickTrack(); musicStart(); return;}
     musicStep(TRACKS[AU.cur],AU.n,AU.next); AU.n++; AU.next+=AU.stepDur; }
 }
-function setMusic(on){ if(on&&AU.own)setOwn(false); AU.mus=!!on; ls.set("sb.music",AU.mus); clearInterval(AU.timer); AU.timer=0; const c=on?actx():AU.ctx; if(!c)return;
-  if(on){ if(AU.shuffle)AU.cur=pickTrack(); AU.shown=-1; musicStart(); } else cutMusic(false); }
-function setTrack(i){ if(typeof i==="number"){AU.shuffle=false;AU.cur=i;} else {AU.shuffle=i==="shuffle"?true:i; AU.cur=pickTrack();} ls.set("sb.track",i); AU.mus=true; ls.set("sb.music",true); if(AU.own)setOwn(false); AU.shown=-1; musicStart(); }
-function nextTrack(){const k=(AU.cur+1)%TRACKS.length; if(!AU.shuffle)ls.set("sb.track",k); AU.cur=k; AU.mus=true; ls.set("sb.music",true); if(AU.own)setOwn(false); AU.shown=-1; musicStart();}
+function setMusic(on){ if(on&&AU.own)setOwn(false); AU.mus=!!on; ls.set("sb.music",AU.mus); clearInterval(AU.timer); AU.timer=0; if(on)AU.started=true; const c=on?actx():AU.ctx; if(!c)return;
+  if(!on){ if(AU.el)AU.el.pause(); cutMusic(false); return; }
+  if(AU.kind==="song"&&SONGS.length){songPlay(AU.songShuffle?nextSong():Math.min(SONGS.length-1,ls.get("sb.song",0)));return;}
+  if(AU.shuffle)AU.cur=pickTrack(); AU.shown=-1; musicStart(); }
+function setTrack(i){ AU.kind="synth"; ls.set("sb.kind","synth"); AU.started=true; if(AU.el)AU.el.pause(); if(typeof i==="number"){AU.shuffle=false;AU.cur=i;} else {AU.shuffle=i==="shuffle"?true:i; AU.cur=pickTrack();} ls.set("sb.track",i); AU.mus=true; ls.set("sb.music",true); if(AU.own)setOwn(false); AU.shown=-1; musicStart(); }
+function nextTrack(){ AU.started=true; if(AU.kind==="song"&&SONGS.length){AU.mus=true; ls.set("sb.music",true); if(AU.own)setOwn(false); songPlay(nextSong(true)); return;} const k=(AU.cur+1)%TRACKS.length; if(!AU.shuffle)ls.set("sb.track",k); AU.cur=k; AU.mus=true; ls.set("sb.music",true); if(AU.own)setOwn(false); AU.shown=-1; musicStart();}
 document.querySelector("#nexttrack").addEventListener("click",nextTrack);
 function setOwn(on){ /* let the player's own music app keep playing; the app then only adds sound effects on top */
   AU.own=!!on; ls.set("sb.own",AU.own); if(on&&AU.mus)setMusic(false);
   try{ if(navigator.audioSession)navigator.audioSession.type=on?"ambient":"playback"; }catch(e){}
   try{ if(on&&AU.unlock&&AU.unlock.pause)AU.unlock.pause(); }catch(e){}
 }
-function setVol(kind,v){v=Math.max(0,Math.min(1,v)); if(kind==="m"){AU.mvol=v;ls.set("sb.mvol",v); if(AU.ctx&&AU.mus)AU.bus.gain.value=v;} else {AU.svol=v;ls.set("sb.svol",v); if(AU.ctx){AU.sdry.gain.setTargetAtTime(v,AU.ctx.currentTime,.05);AU.swet.gain.setTargetAtTime(v,AU.ctx.currentTime,.05);}}}
+function setVol(kind,v){v=Math.max(0,Math.min(1,v)); if(kind==="m"){AU.mvol=v;ls.set("sb.mvol",v); if(AU.ctx&&AU.mus)AU.bus.gain.value=v; if(AU.elGain)AU.elGain.gain.value=v;} else {AU.svol=v;ls.set("sb.svol",v); if(AU.ctx){AU.sdry.gain.setTargetAtTime(v,AU.ctx.currentTime,.05);AU.swet.gain.setTargetAtTime(v,AU.ctx.currentTime,.05);}}}
 function sheetSettings(){
   const again=sheetSettings, slider=(id,label,val,fn)=>h("label",{class:"vol",for:id},h("span",{text:label}),h("input",{id,type:"range",min:"0",max:"100",value:String(Math.round(val*100)),oninput:e=>fn(Number(e.target.value)/100)}));
   openSheet(h("h2",{text:"Settings"}),
     h("h3",{text:"Music"}),
-    h("div",{class:"acts"},act("Music: "+(AU.mus?"On":"Off"),()=>{setMusic(!AU.mus);again();},AU.mus),h("p",{class:"note",style:"align-self:center",text:AU.mus?"Now playing: "+TRACKS[AU.cur].n:"Pick a track to start"})),
+    h("div",{class:"acts"},act("Music: "+(AU.mus?"On":"Off"),()=>{setMusic(!AU.mus);again();},AU.mus),h("p",{class:"note",style:"align-self:center",text:AU.mus?"Now playing: "+(AU.kind==="song"&&SONGS.length?SONGS[AU.songCur].n:TRACKS[AU.cur].n):"Pick a track to start"})),
     slider("mvol","Music volume",AU.mvol,v=>setVol("m",v)),
-    h("div",{class:"chips",style:"justify-content:flex-start"},[["shuffle","Shuffle all",true],["calm","Shuffle peaceful","calm"],["tav","Shuffle tavern","tav"]].map(([k,t,v])=>h("button",{class:"chip"+(AU.shuffle===v?" on":""),type:"button","aria-pressed":String(AU.shuffle===v),text:t,onclick:()=>{setTrack(k);again();}}))),
-    [["calm","Peaceful"],["tav","Tavern"]].map(([st,label])=>[h("p",{class:"sect",text:label}),h("div",{class:"chips",style:"justify-content:flex-start"},TRACKS.map((t,i)=>t.st===st?h("button",{class:"chip"+(!AU.shuffle&&AU.cur===i?" on":""),type:"button","aria-pressed":String(!AU.shuffle&&AU.cur===i),text:t.n,onclick:()=>{setTrack(i);again();}}):null))]),
+    SONGS.length?[h("p",{class:"sect",text:"Songs"}),h("div",{class:"chips",style:"justify-content:flex-start"},h("button",{class:"chip"+(AU.kind==="song"&&AU.songShuffle?" on":""),type:"button","aria-pressed":String(AU.kind==="song"&&AU.songShuffle),text:"Shuffle songs",onclick:()=>{setSong("shuffle");again();}}),
+      SONGS.map((t,i)=>h("button",{class:"chip"+(AU.kind==="song"&&!AU.songShuffle&&AU.songCur===i?" on":""),type:"button","aria-pressed":String(AU.kind==="song"&&!AU.songShuffle&&AU.songCur===i),text:t.n,onclick:()=>{setSong(i);again();}})))]:null,
+    h(SONGS.length?"details":"div",{class:"stack"},SONGS.length?h("summary",{class:"note",text:"Built-in tunes made by the app"}):null,
+    h("div",{class:"chips",style:"justify-content:flex-start"},[["shuffle","Shuffle all",true],["calm","Shuffle peaceful","calm"],["tav","Shuffle tavern","tav"]].map(([k,t,v])=>h("button",{class:"chip"+(AU.kind==="synth"&&AU.shuffle===v?" on":""),type:"button","aria-pressed":String(AU.shuffle===v),text:t,onclick:()=>{setTrack(k);again();}}))),
+    [["calm","Peaceful"],["tav","Tavern"]].map(([st,label])=>[h("p",{class:"sect",text:label}),h("div",{class:"chips",style:"justify-content:flex-start"},TRACKS.map((t,i)=>t.st===st?h("button",{class:"chip"+(AU.kind==="synth"&&!AU.shuffle&&AU.cur===i?" on":""),type:"button","aria-pressed":String(!AU.shuffle&&AU.cur===i),text:t.n,onclick:()=>{setTrack(i);again();}}):null))])),
     h("div",{class:"acts"},act("Play my own music app instead: "+(AU.own?"On":"Off"),()=>{setOwn(!AU.own);again();},AU.own)),
     h("p",{class:"note",text:"Turn this on, start any music you like in Apple Music, Spotify or another app, then come back. Spellbook stays quiet except for its sound effects, which play over your music."}),
     h("h3",{text:"Sound effects"}),
@@ -1004,10 +1021,10 @@ function sheetSettings(){
     h("p",{class:"note",text:"Version: "+BUILD}));
 }
 function setSfx(on){AU.sfx=!!on; ls.set("sb.sfx",AU.sfx); if(on)sfx("open");}
-document.addEventListener("pointerdown",()=>{ if(AU.mus&&!AU.timer)setMusic(true); },{passive:true});
+document.addEventListener("pointerdown",()=>{ if(AU.mus&&!AU.started)setMusic(true); },{passive:true});
 document.addEventListener("click",e=>{const b=e.target.closest?e.target.closest("button,a,summary"):null; if(b&&!b.closest(".pc")&&!b.classList.contains("tile"))sfx("click");},true);
 document.addEventListener("change",e=>{ if(e.target.tagName==="SELECT")sfx("click"); },true);
-document.addEventListener("visibilitychange",()=>{ if(!AU.ctx)return; if(document.hidden)AU.ctx.suspend().catch(()=>{}); else if(AU.mus||AU.sfx)AU.ctx.resume().catch(()=>{}); });
+document.addEventListener("visibilitychange",()=>{ if(!AU.ctx)return; if(AU.el&&AU.mus&&AU.kind==="song"){ if(document.hidden)AU.el.pause(); else{const p=AU.el.play(); if(p&&p.catch)p.catch(()=>{});} } if(document.hidden)AU.ctx.suspend().catch(()=>{}); else if(AU.mus||AU.sfx)AU.ctx.resume().catch(()=>{}); });
 const soundRow=()=>h("div",{class:"acts"},act("Settings: music and sound",()=>sheetSettings()));
 
 /* ---------- deck actions ---------- */
