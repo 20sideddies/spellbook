@@ -8,8 +8,8 @@
 <meta name="theme-color" content="#0e0b16">
 <meta name="apple-mobile-web-app-title" content="Spellbook">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="apple-touch-icon" href="art/icon.png?4">
-<link rel="icon" type="image/png" href="art/icon.png?4">
+<link rel="apple-touch-icon" href="art/icon.png?5">
+<link rel="icon" type="image/png" href="art/icon.png?5">
 <title>Spellbook</title>
 <meta name="claude:search" content="Spellbook is a deck workbench and playtester for Magic: The Gathering. Search cards, build decks with a mana curve and deck checks, then playtest on a dark card table with a fanned hand, stacked lands, drag-to-play with land and mana rules, mulligans and no clock. Similar to a deck builder app or a digital card game table.">
 <meta name="description" content="Build Magic: The Gathering decks, playtest them with no clock, share them by link, and test against a friend live.">
@@ -116,9 +116,9 @@ main{max-width:860px;margin:0 auto;padding:16px}
 #sheet.open{display:flex}
 #sheet .box{background:var(--bg);width:100%;max-width:560px;max-height:88%;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:12px}
 #sheet .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-#toast{position:fixed;left:16px;right:16px;bottom:92px;z-index:50;margin:auto;max-width:520px;background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 14px;display:none;font-size:15px}
+#toast{position:fixed;left:16px;right:64px;top:calc(env(safe-area-inset-top,0px) + 44px);bottom:auto;z-index:50;margin:auto;max-width:520px;background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 14px;display:none;font-size:15px}
 textarea.field{width:100%;min-height:150px;font-size:14px}
-@media (min-width:760px){body{padding-bottom:0}.tabs{position:sticky;top:0;bottom:auto;border-top:0;border-bottom:1px solid var(--line);justify-content:center}.tabs a{flex:0 0 160px}#sheet{align-items:center}#sheet .box{border-radius:18px}#toast{bottom:24px}}
+@media (min-width:760px){body{padding-bottom:0}.tabs{position:sticky;top:0;bottom:auto;border-top:0;border-bottom:1px solid var(--line);justify-content:center}.tabs a{flex:0 0 160px}#sheet{align-items:center}#sheet .box{border-radius:18px}#toast{bottom:auto}}
 .grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(138px,1fr))}
 .cell{display:flex;flex-direction:column;gap:6px}
 .cell .pic{padding:0;border:0;background:none;cursor:pointer;border-radius:4.75% / 3.5%}
@@ -914,7 +914,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 12, 5:25 AM";
+const BUILD="Dec 12, 5:40 AM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
