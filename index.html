@@ -977,7 +977,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 12, 4:15 PM";
+const BUILD="Dec 12, 4:30 PM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
@@ -1051,6 +1051,8 @@ function sfx(name){
     case "turn": [523.25,659.25,783.99,1046.5].forEach((f,i)=>tone(f,t+i*.085,.8,"sine",.1,AU.swet)); break;
     case "shuffle": for(let i=0;i<7;i++)hiss(t+i*.045,.05,.16,1500+Math.random()*1800,1.4); break;
     case "life": tone(392,t,.12,"sine",.12); break;
+    case "burn": whoosh(t,.3,.22,2800,1100,320); tone(120,t,.2,"sawtooth",.1,null,52); hiss(t+.04,.025,.3,5200,2); hiss(t+.11,.02,.24,4300,2); hiss(t+.17,.02,.18,6100,2); break;
+    case "heal": whoosh(t,.3,.07,700,2000,2800); tone(523.25,t,.16,"sine",.1); tone(659.25,t+.07,.16,"sine",.1); tone(783.99,t+.14,.2,"sine",.1); tone(1046.5,t+.21,.5,"sine",.09,AU.swet); tone(1046.5,t+.21,.3,"triangle",.05); break;
     case "click": tone(1250,t,.045,"sine",.09,null,760); hiss(t,.02,.05,4200,2); break;
     case "flip": whoosh(t,.2,.16,500,1500,650); break;
     case "peek": tone(660,t,.22,"sine",.07,AU.swet,990); hiss(t,.07,.1,3200,1.5); break;
@@ -1342,7 +1344,7 @@ function viewLife(){
   const S=lifeS, rows=LSEATS[S.players.length]; let k=0;
   try{ if(navigator.wakeLock&&!viewLife.lock)navigator.wakeLock.request("screen").then(l=>{viewLife.lock=l;l.addEventListener("release",()=>viewLife.lock=null);}).catch(()=>{}); }catch(e){}
   const panel=(rot)=>{const i=k++, p=S.players[i], num=h("div",{class:"lnum",text:String(p.life)}), delta=h("div",{class:"ldelta"});
-    const bump=n=>{p.life+=n; num.textContent=String(p.life); p._d=(p._d||0)+n; delta.textContent=(p._d>0?"+":"")+p._d; clearTimeout(p._t); p._t=setTimeout(()=>{p._d=0;delta.textContent="";},1600); saveLife(); sfx("life"); if(box){box.classList.toggle("dead",lifeDead(p)); box.classList.remove("hit","heal"); void box.offsetWidth; box.classList.add(n<0?"hit":"heal");}}; let box=null;
+    const bump=n=>{p.life+=n; num.textContent=String(p.life); p._d=(p._d||0)+n; delta.textContent=(p._d>0?"+":"")+p._d; clearTimeout(p._t); p._t=setTimeout(()=>{p._d=0;delta.textContent="";},1600); saveLife(); sfx(n<0?"burn":"heal"); if(box){box.classList.toggle("dead",lifeDead(p)); box.classList.remove("hit","heal"); void box.offsetWidth; box.classList.add(n<0?"hit":"heal");}}; let box=null;
     const half=(cls,n,label)=>{let rep=0,held=0; const b=h("button",{class:"half "+cls,type:"button","aria-label":p.name+(n>0?" gains":" loses")+" 1 life",text:label});
       const stop=()=>{clearTimeout(held);clearInterval(rep);rep=0;};
       b.addEventListener("pointerdown",()=>{bump(n); held=setTimeout(()=>{rep=setInterval(()=>bump(n*5),420); bump(n*4);},520);});
