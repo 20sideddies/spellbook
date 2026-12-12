@@ -362,6 +362,12 @@ body:not(.at-home) #foot{display:none}
 @keyframes lheal{0%{box-shadow:inset 0 0 0 999px rgba(60,220,120,.5)}100%{box-shadow:inset 0 0 0 999px rgba(60,220,120,0)}}
 .lp.hit .lnum,.lp.heal .lnum{animation:lpop .3s ease-out}
 @keyframes lpop{0%{transform:scale(1.22)}100%{transform:scale(1)}}
+.lpin.lwide .lnum{margin-top:calc(var(--u)*8)}
+.lpin.lwide .lmed{top:calc(var(--u)*5);left:calc(var(--u)*7);transform:none;width:calc(var(--u)*17);height:calc(var(--u)*17);font-size:calc(var(--u)*10)}
+.lpin.lwide .lplate{top:calc(var(--u)*5);font-size:calc(var(--u)*7)}
+.lpin.lwide .ldelta{top:calc(50% - var(--u)*21)}
+.lpin.lwide .lmore{bottom:calc(var(--u)*4.5)}
+.lpin.lwide .ldead{bottom:auto;top:calc(var(--u)*5);left:auto;right:calc(var(--u)*7);font-size:calc(var(--u)*6.5)}
 .lplate small{display:block;font:600 .72em/1.15 var(--body);color:#fff;opacity:.9;letter-spacing:0;overflow:hidden;text-overflow:ellipsis}
 .lp.two{box-shadow:0 0 0 2px var(--pc2)}
 .lp.two .lmed{background:linear-gradient(135deg,var(--pc),var(--pc2))}
@@ -978,7 +984,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 12, 4:45 PM";
+const BUILD="Dec 12, 5:00 PM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
@@ -1330,12 +1336,13 @@ function cmdrSearch(q,box,pick){clearTimeout(cmdrT); if(q.trim().length<2){box.r
       const list=(j.data||[]).slice(0,8).map(c=>{const iu=c.image_uris||(c.card_faces&&c.card_faces[0]&&c.card_faces[0].image_uris)||{}; return {name:c.name,art:iu.art_crop||"",ci:c.color_identity||[]};});
       box.replaceChildren(...(list.length?list.map(c=>h("button",{type:"button",onclick:()=>pick(c)},c.art?h("img",{src:c.art,alt:"",loading:"lazy"}):null,h("span",{text:c.name}))):[h("p",{class:"note",text:"No commanders found with that name."})]));
     }catch(e){box.replaceChildren(h("p",{class:"note",text:"Couldn\u2019t reach the card search. Check your connection."}));} },300);}
-const LSEATS={2:[[180],[0]],3:[[180,180],[0]],4:[[180,180],[0,0]],5:[[180,180],[90,-90],[0]],6:[[180,180],[90,-90],[0,0]]};
+const LSEATS_END={2:[[180],[0]],3:[[180,180],[0]],4:[[180,180],[0,0]],5:[[180,180],[90,-90],[0]],6:[[180,180],[90,-90],[0,0]]};
+const LSEATS={2:[[180],[0]],3:[[90,-90],[0]],4:[[90,-90],[90,-90]],5:[[90,-90],[90,-90],[0]],6:[[90,-90],[90,-90],[90,-90]]};
 let lifeS=ls.get("sb.life",null), lifeSetup={n:4,start:40}, lifeT=0;
 if(!lifeS||!Array.isArray(lifeS.players)||!LSEATS[lifeS.players.length])lifeS=null;
 function saveLife(){ls.set("sb.life",lifeS?JSON.parse(JSON.stringify(lifeS,(k,v)=>k[0]==="_"?undefined:v)):null);}
 function newLife(n,start,keep){const old=keep&&lifeS?lifeS.players:[];
-  lifeS={start,players:Array.from({length:n},(_,i)=>({name:(old[i]&&old[i].name)||"Player "+(i+1),icon:(old[i]&&old[i].icon)||LICONS[i],color:(old[i]&&old[i].color)||LCOLS[i%LCOLS.length],art:old[i]?old[i].art||"":LARTD[i%LARTD.length],life:start,poison:0,cmd:{}}))}; saveLife();}
+  lifeS={start,seat:keep&&lifeS?lifeS.seat:"sides",players:Array.from({length:n},(_,i)=>({name:(old[i]&&old[i].name)||"Player "+(i+1),icon:(old[i]&&old[i].icon)||LICONS[i],color:(old[i]&&old[i].color)||LCOLS[i%LCOLS.length],art:old[i]?old[i].art||"":LARTD[i%LARTD.length],life:start,poison:0,cmd:{}}))}; saveLife();}
 function lifeDead(p){return p.life<=0||p.poison>=10||Object.values(p.cmd||{}).some(v=>v>=21);}
 function viewLife(){
   if(!lifeS){const pick=(vals,key,fmt)=>h("div",{class:"pick"},vals.map(v=>h("button",{type:"button",class:lifeSetup[key]===v?"on":"","aria-pressed":String(lifeSetup[key]===v),text:fmt?fmt(v):String(v),onclick:()=>{lifeSetup[key]=v;sfx("click");render();}})));
@@ -1344,7 +1351,7 @@ function viewLife(){
       h("h3",{text:"How many players?"}),pick([2,3,4,5,6],"n"),
       h("h3",{text:"Starting life"}),pick([20,30,40],"start"),
       act("Start",()=>{newLife(lifeSetup.n,lifeSetup.start,false);sfx("shuffle");render();},true))];}
-  const S=lifeS, rows=LSEATS[S.players.length]; let k=0;
+  const S=lifeS, rows=(S.seat==="ends"?LSEATS_END:LSEATS)[S.players.length]; let k=0;
   try{ if(navigator.wakeLock&&!viewLife.lock)navigator.wakeLock.request("screen").then(l=>{viewLife.lock=l;l.addEventListener("release",()=>viewLife.lock=null);}).catch(()=>{}); }catch(e){}
   const panel=(rot)=>{const i=k++, p=S.players[i], num=h("div",{class:"lnum",text:String(p.life)}), delta=h("div",{class:"ldelta"});
     const bump=n=>{p.life+=n; num.textContent=String(p.life); p._d=(p._d||0)+n; delta.textContent=(p._d>0?"+":"")+p._d; clearTimeout(p._t); p._t=setTimeout(()=>{p._d=0;delta.textContent="";},1600); saveLife(); sfx(n<0?"burn":"heal"); if(box){box.classList.toggle("dead",lifeDead(p)); box.classList.remove("hit","heal"); void box.offsetWidth; box.classList.add(n<0?"hit":"heal");}}; let box=null;
@@ -1358,11 +1365,11 @@ function viewLife(){
         h("div",{class:"lmed",text:p.icon}),h("div",{class:"lplate"},p.name,p.cmdr?h("small",{text:p.cmdr.name}):null),num,delta,lifeDead(p)?h("div",{class:"ldead",text:"\u2620 Defeated"}):null,
         h("button",{class:"lmore",type:"button","aria-label":"Commander damage and more for "+p.name,text:extra||"•••",onclick:()=>sheetLifePlayer(i)}),
         S.first===i?h("div",{class:"lmsg",text:"You go first!"}):p._roll?h("div",{class:"lmsg",text:"\u{1F3B2} "+p._roll}):null));};
-  return [h("div",{class:"lifeg",style:"grid-template-rows:repeat("+rows.length+",minmax(0,1fr))"},rows.map(r=>h("div",{class:"lrow",style:"grid-template-columns:repeat("+r.length+",minmax(0,1fr))"},r.map(rot=>panel(rot))))),
+  return [h("div",{class:"lifeg",style:"grid-template-rows:"+rows.map(r=>rows.length>1&&S.players.length!==2&&r.length===1?"minmax(0,.62fr)":"minmax(0,1fr)").join(" ")},rows.map(r=>h("div",{class:"lrow",style:"grid-template-columns:repeat("+r.length+",minmax(0,1fr))"},r.map(rot=>panel(rot))))),
     h("button",{class:"lhub",type:"button","aria-label":"Table tools",text:"☰",onclick:sheetLifeTools})];
 }
 function layoutLife(){document.querySelectorAll(".lp").forEach(c=>{const r=c.getBoundingClientRect(), i=c.firstElementChild, side=Math.abs(Number(i.dataset.rot))===90, w=side?r.height:r.width, hh=side?r.width:r.height;
-  i.style.width=w+"px"; i.style.height=hh+"px"; i.style.setProperty("--u",Math.min(w/100,hh/112)+"px");});}
+  i.style.width=w+"px"; i.style.height=hh+"px"; const wide=w/hh>1.35; i.classList.toggle("lwide",wide); i.style.setProperty("--u",(wide?Math.min(w/150,hh/72):Math.min(w/100,hh/112))+"px");});}
 window.addEventListener("resize",()=>{if(route.v==="life")layoutLife();});
 function sheetLifePlayer(i){const S=lifeS, p=S.players[i], again=()=>sheetLifePlayer(i);
   const row=(label,get,set)=>{const b=h("b",{text:String(get())}); return h("div",{class:"crow"},h("span",{text:label}),h("button",{type:"button","aria-label":"Less: "+label,text:"−",onclick:()=>{set(-1);b.textContent=String(get());saveLife();sfx("drop");}}),b,h("button",{type:"button","aria-label":"More: "+label,text:"+",onclick:()=>{set(1);b.textContent=String(get());saveLife();sfx("draw");}}));};
@@ -1395,6 +1402,7 @@ function sheetLifeTools(){const S=lifeS;
     h("div",{class:"acts"},
       act("Pick who goes first",()=>lifeFlash(()=>{S.first=Math.floor(Math.random()*S.players.length);sfx("turn");}),true),
       act("Everyone rolls a d20",()=>lifeFlash(()=>{S.players.forEach(p=>p._roll=1+Math.floor(Math.random()*20));sfx("shuffle");})),
+      S.players.length>2?act(S.seat==="ends"?"Seating: players at the ends (tap for sides)":"Seating: players along the sides (tap for ends)",()=>{S.seat=S.seat==="ends"?"sides":"ends";saveLife();sfx("click");closeSheet();}):null,
       act("Flip a coin",()=>{sfx("flip");toast(Math.random()<.5?"Heads":"Tails");}),
       act("New game (reset life)",()=>{newLife(S.players.length,S.start,true);sfx("shuffle");closeSheet();}),
       act("Change players or starting life",()=>{lifeSetup={n:S.players.length,start:S.start};lifeS=null;saveLife();closeSheet();}),
