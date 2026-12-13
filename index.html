@@ -1141,7 +1141,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 13, 9:25 AM";
+const BUILD="Dec 13, 9:45 AM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
@@ -1888,9 +1888,12 @@ async function sheetFinish(d){
       h("div",{class:"acts"},act("Best staples for my colors",()=>sheetStaples(d)),act("Check every known combo",()=>sheetAllCombos(d,"all")),act("Full deck scan",()=>sheetScan(d))));};
   draw();
 }
-let comboDB=null, comboSteps=null;
+let comboDB=null;
 async function loadCombos(){ if(!comboDB){const r=await fetch("combos.json?3"); if(!r.ok)throw new Error("combos"); comboDB=await r.json();} return comboDB; }
-async function loadSteps(){ if(!comboSteps){try{const r=await fetch("combosteps.json?2"); comboSteps=r.ok?await r.json():{};}catch(e){comboSteps={};}} return comboSteps; }
+const stepShards=new Map();
+async function loadStep(id){let h=0; for(let i=0;i<id.length;i++)h=(Math.imul(h,31)+id.charCodeAt(i))>>>0; const k=h%512;
+  if(!stepShards.has(k)){try{const r=await fetch("steps/"+k+".json?1"); stepShards.set(k,r.ok?await r.json():null);}catch(e){stepShards.set(k,null);} if(!stepShards.get(k)){stepShards.delete(k);return null;}}
+  return stepShards.get(k)[id]||null;}
 let comboNear=false;
 async function sheetAllCombos(d,mode){ if(mode!=null)comboNear=mode==="near"; const near=comboNear, TT=near?"Finish your combos":"Every known combo";
   openSheet(h("h2",{text:TT}),h("p",{class:"note",text:"Loading the combo list. The first time takes a few seconds."}));
@@ -1898,10 +1901,10 @@ async function sheetAllCombos(d,mode){ if(mode!=null)comboNear=mode==="near"; co
   const ed=mine(d), sc=scanDeck(d), st=deckStats(d), cols=sc.cols.length?sc.cols:COLORS.filter(k=>st.pips[k]);
   const r=matchCombos(deckNames(d),cols,DB), nm=i=>DB.N[i], own=deckNames(d), has=i=>own.has(nm(i).split(" // ")[0].toLowerCase());
   const makes=v=>v[1].map(i=>DB.F[i]).join(", ")||"See the steps";
-  const how=v=>h("button",{class:"btn small",type:"button",text:"How it works",onclick:async e=>{const b=e.target; b.disabled=true; const S=await loadSteps(), s=S[v[4]], box=b.parentNode;
+  const how=v=>h("button",{class:"btn small",type:"button",text:"How it works",onclick:async e=>{const b=e.target; b.disabled=true; const s=await loadStep(v[4]), box=b.parentNode;
       if(s){ if(s[1]||s[2])box.appendChild(h("span",{class:"note",text:"Before you start: "+[s[1],s[2]].filter(Boolean).join(" ").replace(/\n/g," ")}));
         s[0].split("\n").filter(Boolean).forEach((t,i)=>box.appendChild(h("span",{text:(i+1)+". "+t}))); b.remove(); }
-      else{ box.appendChild(h("a",{class:"btn small",href:"https://commanderspellbook.com/combo/"+v[4]+"/",target:"_blank",rel:"noopener",text:"Open the steps on Commander Spellbook"})); b.remove(); }}});
+      else{ b.disabled=false; toast("Couldn't load the steps. Check your connection and try again."); }}});
   const combo=(v,miss)=>h("div",{class:"combo"},h("b",{text:v[0].map(nm).join(" + ")}),h("span",{text:"Makes: "+makes(v)}),
     v[3]?h("div",{class:"acts"},h("span",{class:"note",text:"Also needs:"}),v[3].map(i=>(DB.TQ&&DB.TQ[i])?h("button",{class:"btn small",type:"button",text:DB.T[i]+" \u203a",onclick:()=>sheetTemplate(d,DB.T[i],DB.TQ[i],cols)}):h("span",{class:"tag",text:DB.T[i]}))):null, how(v));
   const addBtn=(names,label,after)=>ed?h("button",{class:"btn small",type:"button",text:label,onclick:async e=>{e.target.disabled=true; for(const n of names){let c=null; try{c=await grab(n.split(" // ")[0]);}catch(err){} if(!c){toast(netError());e.target.disabled=false;return;} addCard(d,c,"main");} sfx("draw"); toast(names.join(" and ")+" added."); sheetAllCombos(d);}}):null;
