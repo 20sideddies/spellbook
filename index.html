@@ -1140,7 +1140,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 13, 6:45 AM";
+const BUILD="Dec 13, 7:05 AM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
@@ -1362,7 +1362,9 @@ function sheetSettings(){
     slider("mvol","Music volume",AU.mvol,v=>setVol("m",v)),
     slider("svol","Effects volume",AU.svol,v=>setVol("s",v)),
     sec("mat","Play mats",(MATS.find(b=>b.id===matId)||MATS[0]).n,h("div",{class:"bgg"},MATS.map((b,n)=>h("button",{type:"button",class:b.id===matId?"on":"","aria-pressed":String(b.id===matId),onclick:()=>{setMat(b.id);again();}},h("i",{style:"background:url(art/matthumbs.jpg?"+MATV+") "+(MATS.length>1?n*100/(MATS.length-1):0)+"% 0/"+(MATS.length*100)+"% 100%"}),h("span",{text:b.n}))))),
-    sec("bg","Backgrounds",bgNow,h("div",{class:"bgg"},BGS.map((b,n)=>h("button",{type:"button",class:b.id===bgId?"on":"","aria-pressed":String(b.id===bgId),onclick:()=>{setBg(b.id);again();}},h("i",{style:"background-position:"+(n*100/(BGS.length-1))+"% 0"}),h("span",{text:b.n}))))),
+    sec("bg","Backgrounds",bgNow,(()=>{const tile=b=>{const n=BGS.indexOf(b); return h("button",{type:"button",class:b.id===bgId?"on":"","aria-pressed":String(b.id===bgId),onclick:()=>{setBg(b.id);again();}},h("i",{style:"background-position:"+(n*100/(BGS.length-1))+"% 0"}),h("span",{text:(bgFavs.includes(b.id)?"\u2605 ":"")+b.n}));}, favs=BGS.filter(b=>bgFavs.includes(b.id));
+      return [h("p",{class:"note",text:"Your pick is remembered every time you open the app."}),h("div",{class:"acts"},act(bgFavs.includes(bgId)?"\u2605 Remove this one from favorites":"\u2606 Save this one as a favorite",()=>{toggleFav();again();})),
+        favs.length?[h("p",{class:"sect",text:"Favorites"}),h("div",{class:"bgg"},favs.map(tile)),h("p",{class:"sect",text:"All backgrounds"})]:null,h("div",{class:"bgg"},BGS.map(tile))];})()),
     SONGS.length?sec("songs","Songs",AU.mus&&AU.kind==="song"?playing:SONGS.length+" songs",h("div",{class:"g2 lead"},pick(AU.kind==="song"&&AU.songShuffle,"Shuffle all songs",()=>setSong("shuffle")),SONGS.map((t,i)=>pick(AU.kind==="song"&&!AU.songShuffle&&AU.songCur===i,t.n,()=>setSong(i))))):null,
     sec("tunes","Built-in tunes",AU.mus&&AU.kind==="synth"?playing:TRACKS.length+" tunes made by the app",
       h("div",{class:"g2 lead"},[["shuffle","Shuffle all",true],["calm","Shuffle peaceful","calm"],["tav","Shuffle tavern","tav"]].map(([k,t,v])=>pick(AU.kind==="synth"&&AU.shuffle===v,t,()=>setTrack(k)))),
@@ -1502,6 +1504,7 @@ function viewHome(){
       tile("Friends","M8 11a3 3 0 1 0 0-6a3 3 0 0 0 0 6zM16.5 11a3 3 0 1 0 0-6a3 3 0 0 0 0 6zM2 20c0-3 2.7-5 6-5s6 2 6 5M15 15.2c3.6-.8 7 1.300 7 4.800","friends"),
       tile("Table","M12 20.500s-7.500-4.600-7.500-10a4.200 4.200 0 0 1 7.500-2.500a4.200 4.200 0 0 1 7.500 2.500c0 5.400-7.500 10-7.500 10z","life")),
     h("button",{class:"gear",type:"button","aria-label":"Settings",onclick:sheetSettings},icon(GEAR)),
+    bgOpen?h("button",{class:"gear bgb bga"+(bgFavs.includes(bgId)?" on":""),style:"right:146px",type:"button","aria-label":bgFavs.includes(bgId)?"Remove from favorites":"Save as a favorite","aria-pressed":String(bgFavs.includes(bgId)),text:bgFavs.includes(bgId)?"\u2605":"\u2606",onclick:()=>toggleFav()}):null,
     bgOpen?h("button",{class:"gear bgb bga",style:"right:102px",type:"button","aria-label":"Previous background",text:"\u2039",onclick:()=>stepBg(-1)}):null,
     bgOpen?h("button",{class:"gear bgb bga",style:"right:58px",type:"button","aria-label":"Next background",text:"\u203a",onclick:()=>stepBg(1)}):null,
     h("button",{class:"gear bgb"+(bgOpen?" on":""),type:"button","aria-label":"Change the background picture","aria-expanded":String(bgOpen),onclick:()=>{bgOpen=!bgOpen; sfx("click"); render();}},icon("M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM3 16l5-5l4 4l3-3l6 6M15.5 9.500a1 1 0 1 0 0-.01")))];
@@ -1515,6 +1518,8 @@ function setMat(id){matId=id; ls.set("sb.mat",id); applyMat(); sfx("flip");}
 function stepMat(n){const i=(MATS.findIndex(b=>b.id===matId)+n+MATS.length)%MATS.length; setMat(MATS[i].id); hint(MATS[i].n);}
 applyMat();
 let bgOpen=false;
+let bgFavs=ls.get("sb.bgfav",[]); if(!Array.isArray(bgFavs))bgFavs=[]; bgFavs=bgFavs.filter(id=>BGS.some(b=>b.id===id));
+function toggleFav(){const i=bgFavs.indexOf(bgId); if(i>=0)bgFavs.splice(i,1); else bgFavs.push(bgId); ls.set("sb.bgfav",bgFavs); sfx("click"); hint(i>=0?"Removed from favorites":"Saved to favorites"); if(route.v==="home"&&!$("#sheet").classList.contains("open"))render();}
 function stepBg(n){const i=(BGS.findIndex(b=>b.id===bgId)+n+BGS.length)%BGS.length; setBg(BGS[i].id); hint(BGS[i].n);}
 let hintT; function hint(t){const e=$("#hint"); if(!e)return; e.textContent=t; e.classList.add("on"); clearTimeout(hintT); hintT=setTimeout(()=>e.classList.remove("on"),1300);}
 
