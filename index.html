@@ -8,8 +8,8 @@
 <meta name="theme-color" content="#0e0b16">
 <meta name="apple-mobile-web-app-title" content="Spellbook">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<link rel="apple-touch-icon" href="art/icon.png?6">
-<link rel="icon" type="image/png" href="art/icon.png?6">
+<link rel="apple-touch-icon" href="art/icon.png?7">
+<link rel="icon" type="image/png" href="art/icon.png?7">
 <title>Spellbook</title>
 <meta name="claude:search" content="Spellbook is a deck workbench and playtester for Magic: The Gathering. Search cards, build decks with a mana curve and deck checks, then playtest on a dark card table with a fanned hand, stacked lands, drag-to-play with land and mana rules, mulligans and no clock. Similar to a deck builder app or a digital card game table.">
 <meta name="description" content="Build Magic: The Gathering decks, playtest them with no clock, share them by link, and test against a friend live.">
@@ -1001,7 +1001,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 12, 6:40 PM";
+const BUILD="Dec 12, 11:00 PM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
