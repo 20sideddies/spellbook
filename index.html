@@ -1046,7 +1046,7 @@ async function hydrate(d){ /* fill in pictures for cards that only have text */
   try{await fetchCards(need);}catch(e){d.hyd=false;return;}
   let n=0; for(const e of d.cards)if(!e.c.img){const c=cache.get(e.c.name.toLowerCase()); if(c&&c.img){e.c=c;n++;}}
   if(game&&game.deckId===d.id){for(const z of ZONES)for(const x of game[z])if(!x.c.img){const c=cache.get(x.c.name.toLowerCase()); if(c&&c.img){x.c=c;n++;}} saveGame();sendSeat();}
-  if(n){ if(mine(d))saveLocal(); softRender(); }
+  if(n){ deckFaces.delete(d.id); if(mine(d))saveLocal(); softRender(); }
 }
 
 /* ---------- card drawing ---------- */
@@ -1070,7 +1070,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 13, 1:15 AM";
+const BUILD="Dec 13, 1:25 AM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
@@ -1564,6 +1564,7 @@ function motes(cv){ /* drifting motes of light behind the menu */
 }
 function viewDecks(){
   const my=[...decks.values()].filter(mine).sort((a,b)=>b.updated-a.updated);
+  my.concat([EXAMPLE]).forEach(d=>hydrate(d));
   return [pageHead("Decks"),
     h("button",{class:"btn primary wide",type:"button",text:"+ New deck",onclick:()=>{const d=newDeck();location.hash="deck-"+d.id;}}),
     my.length?h("div",{class:"dgrid"},my.map(deckStack)):h("p",{class:"note center",text:"No decks yet. Start one, or open the example below."}),
