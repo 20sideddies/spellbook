@@ -337,7 +337,8 @@ body:not(.at-home) #foot{display:none}
 #mmute{right:144px!important;font-size:17px!important;padding:0!important}#mmute.off{border-color:#e07a7a;color:#e07a7a}#mprev{right:100px!important}#mnext{right:56px!important}.mt{display:none;font-size:22px!important;line-height:1;padding:0 0 3px!important}body.mopen .mt{display:block}body.mopen .gear.inl{visibility:hidden}body.mopen #nexttrack{border-color:#f6dc9a}
 #nexttrack,.mt,#rfb{position:fixed;right:12px;top:calc(env(safe-area-inset-top,0px) + 9px);z-index:35;width:38px;height:38px;border-radius:50%;border:1px solid rgba(246,220,154,.35);background:rgba(14,11,22,.5);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);color:#f6dc9a;font:700 15px var(--body);cursor:pointer;padding:0;letter-spacing:-1px}
 #rfb{right:56px;font-size:19px;line-height:1;padding:0 0 2px}
-.at-home #rfb,.at-life #rfb,.at-search #rfb,body.mopen #rfb{display:none}
+.at-life #rfb,.at-search #rfb,body:not(.at-home).mopen #rfb{display:none}
+.at-home #rfb{right:12px;top:calc(var(--topgap) + 208px)}
 .gear.inl{position:static;justify-self:end;width:38px;height:38px;margin-right:46px}
 .qrow{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:14px;font-variant-numeric:tabular-nums}
 .qrow button{width:48px;height:48px;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-weight:700;font-size:24px;cursor:pointer}
@@ -1069,7 +1070,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 13, 2:40 AM";
+const BUILD="Dec 13, 1:15 AM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
