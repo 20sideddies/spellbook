@@ -1147,7 +1147,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 13, 4:15 PM";
+const BUILD="Dec 13, 4:25 PM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
@@ -1837,8 +1837,7 @@ async function sheetScan(d){
 }
 function sheetOptimize(d){
   openSheet(h("h2",{text:"Optimize "+d.name}),h("p",{class:"note",text:"Tools that look at your whole deck and suggest improvements. Nothing changes until you approve it."}),
-    h("div",{class:"acts"},act("Finish this deck",()=>sheetFinish(d),true),(()=>{const f=finishPlan(d); return f.left<0?act("Cards to cut ("+(-f.left)+" over)",()=>sheetCuts(d),true):null;})(),act("Full deck scan",()=>sheetScan(d),true),act("Every known combo",()=>sheetAllCombos(d,"all"),true),act("Optimize lands",()=>sheetLands(d,"best")),act("Deck check-up",()=>openSheet(h("h2",{text:"Deck check-up"}),checkup(d).map(t=>h("p",{text:t})))),
-      act("Combos and win lines",()=>sheetCombos(d)),act("Better versions",()=>sheetUpgrades(d))));
+    h("div",{class:"acts"},act("Finish this deck",()=>sheetFinish(d),true),(()=>{const f=finishPlan(d); return f.left<0?act("Cards to cut ("+(-f.left)+" over)",()=>sheetCuts(d),true):null;})(),act("Best staples for my colors",()=>sheetStaples(d)),act("Every known combo",()=>sheetAllCombos(d,"all")),act("Optimize lands",()=>sheetLands(d,"best")),(()=>{const f=finishPlan(d); return f.left>=0?act("Cards to cut",()=>sheetCuts(d)):null;})()));
 }
 let grabWait=null;
 function prefetch(names){const need=[...new Set(names.map(n=>n.split(" // ")[0]))].filter(n=>!cache.has(n.toLowerCase())); if(need.length){const p=fetchCards(need).catch(()=>{}).then(()=>{if(grabWait===p)grabWait=null;}); grabWait=p;}}
@@ -1988,7 +1987,7 @@ async function sheetFinish(d){
       themes.length?themes.map(block):h("p",{class:"note",text:"I couldn't spot a clear theme yet. Add a few more cards and try again."}),
       failed?h("p",{class:"warnline",text:netError()}):null,
       short.length?[h("h3",{text:"Basics the deck is short on"}),short.map(x=>{const cs=x.sugg.filter(nm=>!own.has(nm.toLowerCase())).map(nm=>cache.get(nm.toLowerCase())).filter(Boolean); return [h("p",{text:x.label+": "+x.have+" in the deck, aim for about "+x.want+"."}),cs.length?sugGrid(cs,onAdd,draw):h("div",{class:"acts"},x.sugg.map(nm=>roleB(nm)||h("span",{class:"tag",text:nm})))];})]:null,
-      h("div",{class:"acts"},act("Check every known combo",()=>sheetAllCombos(d,"all")),act("Full deck scan",()=>sheetScan(d))));};
+      h("div",{class:"acts"},act("Check every known combo",()=>sheetAllCombos(d,"all"))));};
   draw();
 }
 let comboDB=null;
