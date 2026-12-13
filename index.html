@@ -554,6 +554,30 @@ body:not(.at-home):not(.at-life)::before{content:"";position:fixed;inset:0;z-ind
 .vw>div{flex:0 0 100%;min-width:0;scroll-snap-align:center;display:flex;justify-content:center;align-items:flex-start}
 .vw img{width:min(100%,340px);aspect-ratio:63/88;border-radius:4.75% / 3.5%;background:var(--sunk)}
 .vw .card{width:min(100%,340px)}
+
+#splash{position:fixed;inset:0;z-index:5000;display:grid;place-items:center;perspective:1500px;cursor:pointer;background:radial-gradient(ellipse at 50% 46%,#221a36 0%,#0b0814 58%,#040308 100%);transition:opacity .7s ease .75s;-webkit-tap-highlight-color:transparent}
+#splash.open{opacity:0;pointer-events:none}
+#splash .sbk{position:relative;width:min(72vw,320px);aspect-ratio:3/4.15;transform-style:preserve-3d;transform:rotateX(8deg);transition:transform 1.3s cubic-bezier(.5,0,.2,1);animation:sbkFloat 4.5s ease-in-out infinite}
+#splash.open .sbk{animation:none;transform:rotateX(0deg) translateX(34%) scale(1.5)}
+#splash .pgs{position:absolute;inset:2.5% 1.5% 2.5% 3%;border-radius:4px 10px 10px 4px;background:linear-gradient(90deg,#b9a57c 0%,#f4e8c8 9%,#fff6dc 55%,#ead9b0 100%);box-shadow:0 0 0 1px #8b7a55, 6px 8px 26px rgba(0,0,0,.7)}
+#splash .pgs::after{content:"";position:absolute;inset:-60%;background:radial-gradient(circle,rgba(255,236,170,.95) 0%,rgba(120,220,255,.55) 28%,rgba(120,220,255,0) 62%);opacity:0;transform:scale(.3);transition:opacity .5s ease .25s,transform 1.4s ease .25s}
+#splash.open .pgs::after{opacity:1;transform:scale(2.6)}
+#splash .cov{position:absolute;inset:0;transform-origin:0 50%;transform-style:preserve-3d;transition:transform 1.25s cubic-bezier(.55,0,.25,1);border-radius:6px 14px 14px 6px}
+#splash.open .cov{transform:rotateY(-158deg)}
+#splash .cov .f,#splash .cov .bk{position:absolute;inset:0;border-radius:inherit;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+#splash .cov .f{background:radial-gradient(ellipse at 30% 20%,rgba(255,255,255,.10),rgba(255,255,255,0) 55%),linear-gradient(135deg,#3a1d52 0%,#22103a 45%,#150a26 100%);box-shadow:inset 14px 0 18px -8px rgba(0,0,0,.75),inset 0 0 0 2px #1a0d2c,inset 0 0 0 5px #c9a24a,inset 0 0 0 7px #2a1640,inset 0 0 0 9px rgba(201,162,74,.55),0 18px 46px rgba(0,0,0,.8);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5%;overflow:hidden}
+#splash .cov .bk{transform:rotateY(180deg);background:linear-gradient(90deg,#e9d9ae,#fbf0d2 60%,#cbb98c)}
+#splash .cov .f::before,#splash .cov .f::after{content:"";position:absolute;width:26%;aspect-ratio:1;border:3px solid #c9a24a;opacity:.9}
+#splash .cov .f::before{top:5%;right:5%;border-left:0;border-bottom:0;border-radius:0 10px 0 0}
+#splash .cov .f::after{bottom:5%;right:5%;border-left:0;border-top:0;border-radius:0 0 10px 0}
+#splash .emb{width:46%;aspect-ratio:1;filter:drop-shadow(0 0 14px rgba(120,220,255,.75));animation:sbkGlow 2.6s ease-in-out infinite}
+#splash .ttl{font:800 clamp(22px,7.4vw,34px)/1 var(--display,Georgia,serif);letter-spacing:.12em;background:linear-gradient(180deg,#fff0c0,#c9a24a 60%,#8a6a22);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:0 2px 0 rgba(0,0,0,.25)}
+#splash .tap{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 9%);text-align:center;font:600 15px/1 var(--display,Georgia,serif);letter-spacing:.22em;text-transform:uppercase;color:#e9d9ae;animation:sbkTap 1.9s ease-in-out infinite;transition:opacity .3s}
+#splash.open .tap{opacity:0;animation:none}
+@keyframes sbkFloat{0%,100%{transform:rotateX(8deg) translateY(0)}50%{transform:rotateX(8deg) translateY(-9px)}}
+@keyframes sbkGlow{0%,100%{filter:drop-shadow(0 0 8px rgba(120,220,255,.5))}50%{filter:drop-shadow(0 0 22px rgba(160,235,255,.95))}}
+@keyframes sbkTap{0%,100%{opacity:.35}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){#splash .sbk,#splash .emb,#splash .tap{animation:none}#splash .cov,#splash .sbk{transition:none}}
 </style>
 <template id="t-book"><svg class="book" viewBox="0 0 400 290" role="img" aria-label="An open leather-bound spellbook. A glowing sigil ringed with runes rises from its pages, with a candle and crystals beside it.">
 <defs>
@@ -1140,7 +1164,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 13, 7:05 AM";
+const BUILD="Dec 13, 7:30 AM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
@@ -2350,6 +2374,13 @@ loadLocal();
 {const g=ls.get("sb.game",null); if(g&&Array.isArray(g.lib)&&Array.isArray(g.hand)&&Array.isArray(g.bf)&&Array.isArray(g.log))game=g;}
 if(HOSTED){const f=document.querySelector("#foot"); if(f)f.textContent="Preview inside Claude. Unofficial fan-made tool, not affiliated with or endorsed by Wizards of the Coast. Card details here are recalled by Claude and can be wrong; the hosted app uses real card data and pictures from Scryfall.";}
 window.addEventListener("hashchange",readHash); readHash();
+function showSplash(){ if(HOSTED||route.v!=="home"||document.querySelector("#splash"))return;
+  const NS="http://www.w3.org/2000/svg", svg=document.createElementNS(NS,"svg"); svg.setAttribute("viewBox","0 0 100 100"); svg.setAttribute("class","emb"); svg.setAttribute("aria-hidden","true");
+  svg.innerHTML='<g fill="none" stroke="#e8c874" stroke-width="2.4" stroke-linejoin="round"><circle cx="50" cy="50" r="45"/><circle cx="50" cy="50" r="38" stroke-width="1" stroke-dasharray="2 4"/><path d="M50 14 81 32v36L50 86 19 68V32z"/><path d="M50 14 31 44h38zM31 44 19 68M69 44l12 24M31 44l19 42 19-42M19 32l12 12M81 32 69 44" stroke-width="1.6"/></g><circle cx="50" cy="57" r="5" fill="#9fe6ff"/>';
+  const el=h("div",{id:"splash",role:"button",tabindex:"0","aria-label":"Touch the book to open Spellbook"},h("div",{class:"sbk"},h("div",{class:"pgs"}),h("div",{class:"cov"},h("div",{class:"f"},svg,h("div",{class:"ttl",text:"SPELLBOOK"})),h("div",{class:"bk"}))),h("div",{class:"tap",text:"Touch the book"}));
+  let done=false; const open=()=>{ if(done)return; done=true; el.classList.add("open"); try{sfx("peek");setTimeout(()=>sfx("shuffle"),350);}catch(e){} setTimeout(()=>el.remove(),1700); };
+  el.addEventListener("click",open); el.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" ")open();}); document.body.appendChild(el); }
+showSplash();
 let rsT=0; window.addEventListener("resize",()=>{clearTimeout(rsT);rsT=setTimeout(()=>{if(route.v==="play"&&game)softRender();},150);});
 </script>
 </body>
