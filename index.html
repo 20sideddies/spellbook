@@ -397,6 +397,8 @@ body.at-play.mopen #rfb{display:block}
 .lmed{position:absolute;top:calc(var(--u)*6);left:50%;transform:translateX(-50%);width:calc(var(--u)*24);height:calc(var(--u)*24);border-radius:50%;display:grid;place-items:center;font-size:calc(var(--u)*14);background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--pc) 80%,#fff),var(--pc) 60%,#000 130%);border:calc(var(--u)*1) solid #f6dc9a;box-shadow:0 calc(var(--u)*1.2) calc(var(--u)*4) rgba(0,0,0,.6),0 0 calc(var(--u)*8) var(--pc);pointer-events:none}
 .lplate{position:absolute;top:calc(var(--u)*32);left:50%;transform:translateX(-50%);max-width:82%;padding:calc(var(--u)*1.2) calc(var(--u)*6);border-radius:99px;background:linear-gradient(180deg,rgba(20,14,30,.92),rgba(20,14,30,.75));border:calc(var(--u)*.5) solid rgba(246,220,154,.7);color:#f6dc9a;font:700 calc(var(--u)*8.5)/1.2 var(--display);letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 .lp.dead .lpin::before{filter:grayscale(1) brightness(.5)}
+.lcd{position:absolute;z-index:4;display:flex;align-items:center;gap:3px;height:max(26px,calc(var(--u)*11));padding:0 max(6px,calc(var(--u)*2.5));border-radius:99px;border:2px solid var(--oc);background:rgba(10,8,16,.74);color:#fff;font:700 max(12px,calc(var(--u)*6.5)) var(--body);cursor:pointer;-webkit-tap-highlight-color:transparent}.lcd span{font-size:.95em}.lcd.zero{opacity:.55}.lcd.lethal{background:#7a1414;border-color:#ff9d9d}
+.lcd.c0{left:calc(var(--u)*3);bottom:calc(var(--u)*3)}.lcd.c1{right:calc(var(--u)*3);bottom:calc(var(--u)*3)}.lcd.c2{left:calc(var(--u)*3);top:calc(var(--u)*3)}.lcd.c3{right:calc(var(--u)*3);top:calc(var(--u)*3)}.lcd.c4{left:calc(var(--u)*3);top:50%;transform:translateY(-50%)}
 .ldead{position:absolute;left:0;right:0;bottom:calc(var(--u)*17);text-align:center;font:800 calc(var(--u)*9) var(--display);color:#ff9d9d;letter-spacing:.12em;text-transform:uppercase;pointer-events:none;text-shadow:0 2px 6px #000}
 .pick.art button{width:54px;height:78px;padding:0;background-image:url(art/thumbs.jpg?7);background-size:23900% 100%;border-radius:10px}
 .pick.art button.none{background:var(--surface);font-size:13px;color:var(--mute,#aaa)}
@@ -1083,7 +1085,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 13, 3:45 AM";
+const BUILD="Dec 13, 4:00 AM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
@@ -1499,12 +1501,14 @@ function viewLife(){
       const stop=()=>{clearTimeout(held);clearInterval(rep);rep=0;};
       b.addEventListener("pointerdown",()=>{bump(n); held=setTimeout(()=>{rep=setInterval(()=>bump(n*5),420); bump(n*4);},520);});
       ["pointerup","pointerleave","pointercancel"].forEach(ev=>b.addEventListener(ev,stop)); b.addEventListener("contextmenu",e=>e.preventDefault()); return b;};
-    const cmax=Math.max(0,...Object.values(p.cmd||{})), extra=[p.poison?"☠ "+p.poison:"",cmax?"⚔ "+cmax:""].filter(Boolean).join("  ");
+    const showCd=S.players.length>1&&(S.start>=30||S.players.some(q=>Object.values(q.cmd||{}).some(v=>v>0))), cmax=Math.max(0,...Object.values(p.cmd||{})), extra=[p.poison?"☠ "+p.poison:"",cmax&&!showCd?"⚔ "+cmax:""].filter(Boolean).join("  ");
+    const chips=showCd?S.players.map((o,j)=>j===i?null:j).filter(j=>j!=null).map((j,c)=>{const o=S.players[j], v=(p.cmd&&p.cmd[j])||0;
+      return h("button",{class:"lcd c"+c+(v?"":" zero")+(v>=21?" lethal":""),type:"button",style:"--oc:"+o.color,"aria-label":"Commander damage to "+p.name+" from "+o.name+": "+v+". Tap to add 1.",onclick:()=>{p.cmd=p.cmd||{}; p.cmd[j]=(p.cmd[j]||0)+1; p.life-=1; saveLife(); sfx("burn"); render();}},h("span",{text:o.icon}),h("b",{text:String(v)}));}):null;
     return box=h("div",{class:"lp"+(lifeDead(p)?" dead":"")+(S.first===i?" first":"")+(p.color2?" two":""),style:"--pc:"+p.color+";--pc2:"+(p.color2||p.color)},
       h("div",{class:"lpin"+(p.show?" shown":""),style:"--r:"+rot+"deg;--art:"+(p.cmdr&&p.cmdr.art?"url("+p.cmdr.art+");--ap:center 18%":artUrl(p.art)),"data-rot":String(rot)},half("m",-1,"−"),half("p",1,"+"),
         h("button",{class:"lchev"+(p.show?" up":""),type:"button","aria-label":(p.show?"Hide":"Show")+" the name for "+p.name,"aria-expanded":String(!!p.show),onclick:()=>{p.show=!p.show;saveLife();sfx("click");render();}}),
         p.show?[h("div",{class:"lmed",text:p.icon}),h("div",{class:"lplate"},p.name,p.cmdr?h("small",{text:p.cmdr.name}):null)]:null,num,delta,lifeDead(p)?h("div",{class:"ldead",text:"\u2620 Defeated"}):null,
-        h("button",{class:"lmore",type:"button","aria-label":"Commander damage and more for "+p.name,text:extra||"•••",onclick:()=>sheetLifePlayer(i)}),
+        chips,h("button",{class:"lmore",type:"button","aria-label":"Commander damage and more for "+p.name,text:extra||"•••",onclick:()=>sheetLifePlayer(i)}),
         S.first===i?h("div",{class:"lmsg",text:"You go first!"}):p._roll?h("div",{class:"lmsg",text:"\u{1F3B2} "+p._roll}):null));};
   return [h("div",{class:"ltable"},h("div",{class:"lframe"}),h("div",{class:"lifeg",style:"grid-template-rows:"+rows.map(r=>rows.length>1&&S.players.length!==2&&r.length===1?"minmax(0,.62fr)":"minmax(0,1fr)").join(" ")},rows.map(r=>h("div",{class:"lrow",style:"grid-template-columns:repeat("+r.length+",minmax(0,1fr))"},r.map(rot=>panel(rot))))),
     h("button",{class:"lhub",type:"button","aria-label":"Table tools",text:"☰",onclick:sheetLifeTools}))];
