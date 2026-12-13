@@ -840,8 +840,8 @@ function landPlan(d,style,force){
   }
   if(k>=1&&style!=="budget"){ /* a few well-known utility lands that suit the deck's main colors */
     const sh=c=>{const x=colors.find(y=>y.c===c); return x?x.share:0;}, ex=[];
-    if(sh("B")>=.45){ex.push("Urborg, Tomb of Yawgmoth"); if(cmdr)ex.push("Cabal Coffers");}
-    if(sh("G")>=.45&&cmdr)ex.push("Yavimaya, Cradle of Growth");
+    if(sh("B")>=.15){ex.push("Urborg, Tomb of Yawgmoth"); if(cmdr&&sh("B")>=.45)ex.push("Cabal Coffers");}
+    if(sh("G")>=.15&&cmdr)ex.push("Yavimaya, Cradle of Growth");
     if(k===1){const castle={W:"Castle Ardenvale",U:"Castle Vantress",B:"Castle Locthwain",R:"Castle Embereth",G:"Castle Garenbrig"}[colors[0].c]; ex.push(castle); if(cmdr)ex.push("Nykthos, Shrine to Nyx","War Room");}
     for(const nm of ex)if(target-used>k+2){used+=add(nm,(!cmdr&&/^Castle/.test(nm))?2:1); extras.push(nm);}
   }
@@ -956,6 +956,8 @@ const COMBOS=[
 [["Aetherflux Reservoir","Bolas's Citadel","Sensei's Divining Top"],"Play your whole deck and fire the Reservoir at everyone."]];
 const UPGRADES=[
 ["Cancel","Counterspell","Same effect for one less mana."],
+["Shatter","Abrade","Same cost and effect, with a second choice of 3 damage to a creature."],
+["Disperse","Into the Roil","Same cost and effect, with the option to pay more and draw a card."],
 ["Shock","Lightning Bolt","3 damage instead of 2 for the same cost."],
 ["Volcanic Hammer","Lightning Bolt","Same damage for one less mana, and it's an instant."],
 ["Lightning Strike","Lightning Bolt","Same damage for one less mana."],
@@ -1085,7 +1087,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 13, 4:30 AM";
+const BUILD="Dec 13, 4:50 AM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
@@ -1685,9 +1687,75 @@ function sheetGroup(d,g){ /* everything you can do with one section of the deck,
     n?h("div",null,es.map(e=>h("div",{class:"line"},h("span",{class:"q"},h("button",{type:"button","aria-label":"One fewer "+e.c.name,text:"\u2212",onclick:()=>{e.q--; if(e.q<1)d.cards.splice(d.cards.indexOf(e),1); saveDeck(d); sheetGroup(d,g);}}),h("span",{text:e.q}),h("button",{type:"button","aria-label":"One more "+e.c.name,text:"+",onclick:()=>{e.q=Math.min(99,e.q+1); saveDeck(d); sheetGroup(d,g);}})),
       e.c.img?h("img",{class:"thumb",src:small(e.c.img),alt:"",loading:"lazy"}):null,h("span",{class:"n fr"+frameOf(e.c),text:e.c.name})))):h("p",{class:"note",text:"Nothing here yet."}));
 }
+/* ---------- full deck scan: reads the deck and lists everything worth changing ---------- */
+const UTIL_LANDS=[
+ {n:"Urborg, Tomb of Yawgmoth",c:"B",why:"Every land also counts as a Swamp, so it fixes your black mana for free. A straight upgrade over one Swamp."},
+ {n:"Takenuma, Abandoned Mire",c:"B",why:"Taps for black like a Swamp, and can also get a creature or planeswalker back from your graveyard."},
+ {n:"Otawara, Soaring City",c:"U",why:"Taps for blue like an Island, and can also bounce a problem permanent."},
+ {n:"Eiganjo, Seat of the Empire",c:"W",why:"Taps for white like a Plains, and can also deal 4 damage to an attacking or blocking creature."},
+ {n:"Sokenzan, Crucible of Defiance",c:"R",why:"Taps for red like a Mountain, and can also make two hasty Spirit tokens."},
+ {n:"Boseiju, Who Endures",c:"G",why:"Taps for green like a Forest, and can also destroy an artifact, enchantment or nonbasic land."},
+ {n:"Yavimaya, Cradle of Growth",c:"G",cmdr:true,why:"Every land also counts as a Forest, which fixes your green mana."},
+ {n:"Command Tower",min:2,cmdr:true,why:"Taps for any color your commander has. It belongs in every commander deck with two or more colors."},
+ {n:"Exotic Orchard",min:2,cmdr:true,why:"Taps for any color your opponents' lands make, which is almost always what you need."},
+ {n:"Path of Ancestry",min:2,cmdr:true,why:"Taps for any of your commander's colors."},
+ {n:"Bojuka Bog",c:"B",cmdr:true,why:"Exiles a player's whole graveyard when it enters. Cheap insurance against graveyard decks."},
+ {n:"Reliquary Tower",min:1,cmdr:true,why:"No maximum hand size, so card draw never makes you discard."},
+ {n:"Rogue's Passage",min:1,cmdr:true,need:/Creature/,why:"Makes one of your creatures unblockable for the turn."}];
+const STAPLES={
+ ramp:{C:["Sol Ring","Arcane Signet","Fellwar Stone","Mind Stone","Commander's Sphere"],G:["Cultivate","Kodama's Reach","Rampant Growth","Farseek","Nature's Lore","Llanowar Elves","Birds of Paradise"],W:["Smothering Tithe"],B:["Dark Ritual"],R:["Jeska's Will"],U:["High Tide"]},
+ draw:{C:["Skullclamp"],U:["Rhystic Study","Ponder","Preordain","Brainstorm","Fact or Fiction","Mystic Remora"],B:["Phyrexian Arena","Sign in Blood","Night's Whisper","Read the Bones"],G:["Beast Whisperer","Harmonize","Guardian Project"],R:["Faithless Looting","Light Up the Stage","Reckless Impulse"],W:["Esper Sentinel","Welcoming Vampire"]},
+ removal:{W:["Swords to Plowshares","Path to Exile","Generous Gift"],U:["Pongify","Rapid Hybridization","Reality Shift"],B:["Go for the Throat","Infernal Grasp","Doom Blade","Feed the Swarm"],R:["Lightning Bolt","Chaos Warp","Abrade"],G:["Beast Within","Krosan Grip","Nature's Claim"]},
+ wipes:{W:["Wrath of God","Farewell","Austere Command"],B:["Damnation","Toxic Deluge"],R:["Blasphemous Act","Anger of the Gods"],U:["Cyclonic Rift"]},
+ counter:{U:["Counterspell","Swan Song","Negate","Arcane Denial"]}};
+const ROLES=[
+ {k:"ramp",label:"Mana ramp",rx:/\{T\}(, [^:]*)?: Add |\badd \{|add (one|two|three) mana|search your library for (a|an|up to \w+) (basic )?(\w+ )?(land|plains|island|swamp|mountain|forest)/i,want:{cmdr:10,sixty:0},only:c=>c.mv<=4},
+ {k:"draw",label:"Card draw",rx:/draws? (a|an|two|three|four|five|x|that many|\d+) (additional )?cards?/i,want:{cmdr:10,sixty:4}},
+ {k:"removal",label:"Removal",rx:/destroy (up to \w+ )?target|exile (up to \w+ )?target (creature|artifact|enchantment|permanent|nonland|planeswalker)|deals? \d+ damage to (any target|target creature)|target creature gets -\d+\/-\d+|return target (creature|nonland permanent|permanent) to its owner's hand|fights? (up to one )?(other )?target|target (player|opponent) sacrifices/i,want:{cmdr:8,sixty:6}},
+ {k:"wipes",label:"Board wipes",rx:/destroy all|exile all|all creatures get -\d|deals \d+ damage to each creature|each player sacrifices all/i,want:{cmdr:3,sixty:0}},
+ {k:"counter",label:"Counterspells",rx:/counter target/i,want:{cmdr:3,sixty:3},color:"U"}];
+function scanDeck(d){
+  const main=d.cards.filter(e=>e.b!=="side"), have=new Set(main.map(e=>e.c.name.split(" // ")[0].toLowerCase())), p=landPlan(d,"best");
+  const cmdr=p?p.cmdr:d.format==="commander", cols=p?p.colors.map(x=>x.c):[], fmt=cmdr?"cmdr":"sixty";
+  const basics=c=>main.find(e=>e.c.name===BASICNAME[c]&&e.q>0), anyBasic=()=>cols.map(basics).filter(Boolean).sort((a,b)=>b.q-a.q)[0];
+  const lands=[]; for(const u of UTIL_LANDS){ if(have.has(u.n.toLowerCase()))continue; if(u.cmdr&&!cmdr)continue; if(u.c&&!cols.includes(u.c))continue; if(u.min&&cols.length<u.min)continue; if(u.need&&!main.some(e=>u.need.test(e.c.type)))continue;
+    const b=u.c?basics(u.c):anyBasic(); if(!b)continue; lands.push({n:u.n,why:u.why,swap:b.c.name}); }
+  const roles=[]; for(const r of ROLES){ if(r.color&&!cols.includes(r.color))continue; const want=r.want[fmt]; if(!want)continue;
+    const n=main.filter(e=>!isLand(e.c)&&r.rx.test(e.c.text||"")&&(!r.only||r.only(e.c))).reduce((a,e)=>a+e.q,0);
+    const pool=[...(cmdr?(STAPLES[r.k].C||[]):[]),...cols.flatMap(c=>STAPLES[r.k][c]||[])].filter(nm=>!have.has(nm.toLowerCase()));
+    roles.push({k:r.k,label:r.label,have:n,want,sugg:n<want?pool.slice(0,Math.min(6,Math.max(2,want-n))):[]}); }
+  const notes=[]; const tot=main.reduce((a,e)=>a+e.q,0), cre=main.filter(e=>/Creature/.test(e.c.type)).reduce((a,e)=>a+e.q,0);
+  if(cmdr){ if(tot!==100)notes.push("Commander decks are exactly 100 cards including the commander. This one has "+tot+"."); const dup=main.filter(e=>e.q>1&&!/Basic/.test(e.c.type)&&!/any number of cards named/i.test(e.c.text||"")); if(dup.length)notes.push("Commander allows one copy of each card except basic lands. Extra copies: "+dup.slice(0,6).map(e=>e.c.name).join(", ")+(dup.length>6?" and more":"")+"."); }
+  else{ if(tot<60)notes.push("A 60-card deck needs at least 60 cards. This one has "+tot+"."); const over=main.filter(e=>e.q>4&&!/Basic/.test(e.c.type)&&!/any number of cards named/i.test(e.c.text||"")); if(over.length)notes.push("More than 4 copies of: "+over.map(e=>e.c.name).join(", ")+"."); }
+  if(p){ if(p.have<p.suggested-2)notes.push("Only "+p.have+" lands for an average mana value of "+p.avg.toFixed(1)+". Around "+p.suggested+" would be safer."); else if(p.have>p.suggested+3)notes.push(p.have+" lands is more than this deck needs. Around "+p.suggested+" is enough, which frees "+(p.have-p.suggested)+" slots for spells.");
+    if(p.avg>(cmdr?3.6:3.2))notes.push("The average mana value is "+p.avg.toFixed(1)+", which is top-heavy. Swapping a few expensive cards for cheaper ones will make early turns smoother."); }
+  if(!cre&&tot)notes.push("There are no creatures, so make sure the deck has another way to win.");
+  return {lands,roles,notes,combos:findCombos(d),ups:findUpgrades(d),cmdr,cols};
+}
+function sheetScan(d){
+  const r=scanDeck(d), ed=mine(d), again=()=>sheetScan(d);
+  const getAdd=(name,label,fn)=>ed?h("button",{class:"btn small",type:"button",text:label,onclick:async e=>{e.target.disabled=true; let c=null; try{c=await grab(name);}catch(err){} if(!c){toast(netError());e.target.disabled=false;return;} fn(c); sfx("draw"); again();}}):null;
+  const swapLand=(u)=>getAdd(u.n,"Swap a "+u.swap+" for it",c=>{const b=d.cards.find(e=>e.b!=="side"&&e.c.name===u.swap); if(b){b.q--; if(b.q<1)d.cards.splice(d.cards.indexOf(b),1);} addCard(d,c,"main"); toast(u.swap+" swapped for "+u.n+".");});
+  const short=r.roles.filter(x=>x.have<x.want), total=r.lands.length+short.length+r.combos.near.length+r.ups.length+r.notes.length;
+  openSheet(h("h2",{text:"Full deck scan"}),
+    h("p",{class:"note",text:total?"Found "+total+" thing"+(total===1?"":"s")+" worth a look in "+d.name+". Nothing changes until you tap a button.":"Nothing stands out. This deck covers the basics."}),
+    r.notes.length?[h("h3",{text:"Deck basics"}),r.notes.map(t=>h("p",{text:t}))]:null,
+    h("h3",{text:"Lands ("+r.lands.length+")"}),
+    r.lands.length?r.lands.map(u=>h("div",{class:"combo"},h("b",{text:u.n}),h("span",{text:u.why}),swapLand(u))):h("p",{class:"note",text:"No easy land upgrades found for these colors."}),
+    h("div",{class:"acts"},act("Rebuild the whole land base",()=>sheetLands(d,"best"))),
+    h("h3",{text:"What the deck can do"}),
+    r.roles.map(x=>h("div",{class:"combo"},h("b",{text:x.label+": "+x.have+(x.have<x.want?" (aim for about "+x.want+")":" ✓")}),
+      x.sugg.length?[h("span",{text:"Strong options in your colors that aren't in the deck:"}),h("div",{class:"acts"},x.sugg.map(nm=>getAdd(nm,"+ "+nm,c=>{addCard(d,c,"main");toast(nm+" added.");})||h("span",{class:"tag",text:nm})))]:x.have<x.want?h("span",{class:"note",text:"A little short, but I have no suggestions left that aren't already in the deck."}):null)),
+    !r.cmdr&&short.length?h("p",{class:"note",text:"Check each suggestion is legal in the format you play. Some are only allowed in older formats."}):null,
+    h("h3",{text:"Combos ("+r.combos.full.length+" complete, "+r.combos.near.length+" one card away)"}),
+    r.combos.full.concat(r.combos.near).length?[r.combos.full.map(x=>h("div",{class:"combo"},h("b",{text:x.cards.join(" + ")}),h("span",{text:x.what}))),
+      r.combos.near.map(x=>h("div",{class:"combo"},h("b",{text:x.cards.join(" + ")}),h("span",{text:x.what}),h("span",{class:"note",text:"You're missing "+x.miss+"."}),getAdd(x.miss,"Add "+x.miss,c=>{addCard(d,c,"main");toast(x.miss+" added.");})))]:h("p",{class:"note",text:"None of the "+COMBOS.length+" combos on my list are in this deck or one card away."}),
+    h("h3",{text:"Better versions ("+r.ups.length+")"}),
+    r.ups.length?h("div",{class:"acts"},act("See "+r.ups.length+" swap"+(r.ups.length===1?"":"s"),()=>sheetUpgrades(d))):h("p",{class:"note",text:"No plainly better versions found from the "+UPGRADES.length+" on my list."}));
+}
 function sheetOptimize(d){
   openSheet(h("h2",{text:"Optimize "+d.name}),h("p",{class:"note",text:"Tools that look at your whole deck and suggest improvements. Nothing changes until you approve it."}),
-    h("div",{class:"acts"},act("Optimize lands",()=>sheetLands(d,"best"),true),act("Deck check-up",()=>openSheet(h("h2",{text:"Deck check-up"}),checkup(d).map(t=>h("p",{text:t})))),
+    h("div",{class:"acts"},act("Full deck scan",()=>sheetScan(d),true),act("Optimize lands",()=>sheetLands(d,"best")),act("Deck check-up",()=>openSheet(h("h2",{text:"Deck check-up"}),checkup(d).map(t=>h("p",{text:t})))),
       act("Combos and win lines",()=>sheetCombos(d)),act("Better versions",()=>sheetUpgrades(d))));
 }
 async function grab(name){ if(!cache.has(name.toLowerCase()))await fetchCards([name]); return cache.get(name.toLowerCase())||null; }
