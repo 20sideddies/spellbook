@@ -123,7 +123,7 @@ textarea.field{width:100%;min-height:150px;font-size:14px}
 .cell{display:flex;flex-direction:column;gap:6px}
 .combo.cutrow{flex-direction:row;gap:12px;align-items:flex-start}.cutrow .pic{flex:0 0 38%;padding:0;border:0;background:none;cursor:pointer}.cutrow .pic img{display:block;width:100%;aspect-ratio:63/88;border-radius:4.75% / 3.5%}.cuttx{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1}
 .grid.sug{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:8px}
-.lazyrow{display:flex;gap:8px;justify-content:center}.lazypic{width:46%;max-width:190px}.lazypic img{display:block;width:100%;aspect-ratio:63/88;border-radius:4.75% / 3.5%}
+.lazyrow{display:flex;gap:8px;justify-content:center}.lazyrow.minis{justify-content:flex-start;gap:6px}.lazyrow.minis .lazypic{width:19%;max-width:72px}.lazypic{width:46%;max-width:190px;padding:0;border:0;background:none;cursor:pointer}.lazypic img{display:block;width:100%;aspect-ratio:63/88;border-radius:4.75% / 3.5%}
 .cell .pic{padding:0;border:0;background:none;cursor:pointer;border-radius:4.75% / 3.5%}
 .cell img,.big img{display:block;width:100%;aspect-ratio:63/88;border-radius:4.75% / 3.5%;background:var(--sunk)}
 .big{max-width:300px;width:100%;align-self:center}
@@ -1142,7 +1142,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 13, 10:10 AM";
+const BUILD="Dec 13, 10:40 AM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
@@ -1793,20 +1793,24 @@ function scanDeck(d){
   if(!cre&&tot)notes.push("There are no creatures, so make sure the deck has another way to win.");
   return {lands,roles,notes,combos:findCombos(d),ups:findUpgrades(d),cmdr,cols};
 }
-function sheetScan(d){
+async function sheetScan(d){
   const r=scanDeck(d), ed=mine(d), again=()=>sheetScan(d);
+  {const need=[...r.lands.map(u=>u.n),...r.roles.flatMap(x=>x.sugg)].filter(n=>!cache.has(n.toLowerCase())); if(need.length){openSheet(h("h2",{text:"Full deck scan"}),h("p",{class:"note",text:"Reading your deck…"})); try{await fetchCards(need);}catch(e){}}}
+  const pic=(name,list)=>{const c=cache.get(name.toLowerCase()); return c?h("button",{class:"pic",type:"button","aria-label":"Details for "+name,onclick:()=>openViewer(list.map(n=>cache.get(n.toLowerCase())).filter(Boolean).map(k=>({c:k})),Math.max(0,list.filter(n=>cache.has(n.toLowerCase())).indexOf(name)),"search",null,v=>[act("\u2039 Back to the scan",again)])},cardImg(c,false,true)):null;};
+  const an=w=>(/^[AEIOU]/i.test(w)?"an ":"a ")+w, fp=finishPlan(d);
   const getAdd=(name,label,fn)=>ed?h("button",{class:"btn small",type:"button",text:label,onclick:async e=>{e.target.disabled=true; let c=null; try{c=await grab(name);}catch(err){} if(!c){toast(netError());e.target.disabled=false;return;} fn(c); sfx("draw"); again();}}):null;
-  const swapLand=(u)=>getAdd(u.n,"Swap a "+u.swap+" for it",c=>{const b=d.cards.find(e=>e.b!=="side"&&e.c.name===u.swap); if(b){b.q--; if(b.q<1)d.cards.splice(d.cards.indexOf(b),1);} addCard(d,c,"main"); toast(u.swap+" swapped for "+u.n+".");});
+  const swapLand=(u)=>getAdd(u.n,"Swap "+an(u.swap)+" for it",c=>{const b=d.cards.find(e=>e.b!=="side"&&e.c.name===u.swap); if(b){b.q--; if(b.q<1)d.cards.splice(d.cards.indexOf(b),1);} addCard(d,c,"main"); toast(u.swap+" swapped for "+u.n+".");});
   const short=r.roles.filter(x=>x.have<x.want), total=r.lands.length+short.length+r.combos.near.length+r.ups.length+r.notes.length;
   openSheet(h("h2",{text:"Full deck scan"}),
     h("p",{class:"note",text:total?"Found "+total+" thing"+(total===1?"":"s")+" worth a look in "+d.name+". Nothing changes until you tap a button.":"Nothing stands out. This deck covers the basics."}),
     r.notes.length?[h("h3",{text:"Deck basics"}),r.notes.map(t=>h("p",{text:t}))]:null,
+    fp.left<0?h("div",{class:"acts"},act("See which "+(-fp.left)+" cards to cut, and why",()=>sheetCuts(d),true)):fp.left>0?h("div",{class:"acts"},act("Finish this deck ("+fp.left+" to go)",()=>sheetFinish(d),true)):null,
     h("h3",{text:"Lands ("+r.lands.length+")"}),
-    r.lands.length?r.lands.map(u=>h("div",{class:"combo"},h("b",{text:u.n}),h("span",{text:u.why}),swapLand(u))):h("p",{class:"note",text:"No easy land upgrades found for these colors."}),
+    r.lands.length?r.lands.map(u=>h("div",{class:"combo cutrow"},pic(u.n,r.lands.map(x=>x.n)),h("div",{class:"cuttx"},h("b",{text:u.n}),h("span",{text:u.why}),swapLand(u)))):h("p",{class:"note",text:"No easy land upgrades found for these colors."}),
     h("div",{class:"acts"},act("Rebuild the whole land base",()=>sheetLands(d,"best"))),
     h("h3",{text:"What the deck can do"}),
     r.roles.map(x=>h("div",{class:"combo"},h("b",{text:x.label+": "+x.have+(x.have<x.want?" (aim for about "+x.want+")":" ✓")}),
-      x.sugg.length?[h("span",{text:"Strong options in your colors that aren't in the deck:"}),h("div",{class:"acts"},x.sugg.map(nm=>getAdd(nm,"+ "+nm,c=>{addCard(d,c,"main");toast(nm+" added.");})||h("span",{class:"tag",text:nm})))]:x.have<x.want?h("span",{class:"note",text:"A little short, but I have no suggestions left that aren't already in the deck."}):null)),
+      x.sugg.length?[h("span",{text:"Strong options in your colors that aren't in the deck:"}),(()=>{const cs=x.sugg.map(nm=>cache.get(nm.toLowerCase())).filter(Boolean); return cs.length?sugGrid(cs,ed?c=>{addCard(d,c,"main");sfx("draw");toast(c.name+" added.");}:null,again):h("div",{class:"acts"},x.sugg.map(nm=>getAdd(nm,"+ "+nm,c=>{addCard(d,c,"main");toast(nm+" added.");})||h("span",{class:"tag",text:nm})));})()]:x.have<x.want?h("span",{class:"note",text:"A little short, but I have no suggestions left that aren't already in the deck."}):null)),
     !r.cmdr&&short.length?h("p",{class:"note",text:"Check each suggestion is legal in the format you play. Some are only allowed in older formats."}):null,
     h("h3",{text:"Combos ("+r.combos.full.length+" complete, "+r.combos.near.length+" one card away)"}),
     r.combos.full.concat(r.combos.near).length?[r.combos.full.map(x=>h("div",{class:"combo"},h("b",{text:x.cards.join(" + ")}),h("span",{text:x.what}))),
@@ -1826,7 +1830,7 @@ function sugGrid(cards,onAdd,back){ /* real card pictures with an Add button; ta
   return h("div",{class:"grid sug"},cards.map((c,i)=>h("div",{class:"cell"},
     h("button",{class:"pic",type:"button","aria-label":"Details for "+c.name,onclick:()=>openViewer(cards.map(k=>({c:k})),i,"search",null,x=>[onAdd?act("Add to deck",()=>{onAdd(x.c);back();},true):null,act("\u2039 Back to suggestions",back)])},cardImg(c,false,true)),
     onAdd?act("Add",()=>{onAdd(c);back();},true):null)));}
-function lazyPic(name){const box=h("div",{class:"lazypic"}); grab(name.split(" // ")[0]).then(c=>{ if(c)box.appendChild(cardImg(c,false,true)); }).catch(()=>{}); return box;}
+function lazyPic(name,back,label){const box=h("button",{class:"lazypic",type:"button","aria-label":"Details for "+name}); grab(name.split(" // ")[0]).then(c=>{ if(c){box.appendChild(cardImg(c,false,true)); box.onclick=()=>openViewer([{c}],0,"search",null,()=>[act("\u2039 Back"+(label?" to "+label:""),back)]);} }).catch(()=>{}); return box;}
 async function themeCards(t,id,cmdr){const key=t.k+"|"+id.join("")+"|"+cmdr; if(themeCache.has(key))return themeCache.get(key);
   const q=(id.length?"id<="+id.join(""):"id=c")+(cmdr?" f:commander":"")+" -t:land "+t.q; const j=await sf("/cards/search?order=edhrec&q="+encodeURIComponent(q));
   const cards=(j.data||[]).slice(0,40).map(fromScryfall).filter(Boolean); cards.forEach(remember); themeCache.set(key,cards); return cards;}
@@ -1945,7 +1949,7 @@ async function sheetAllCombos(d,mode){ if(mode!=null)comboNear=mode==="near"; co
       if(s){ if(s[1]||s[2])box.appendChild(h("span",{class:"note",text:"Before you start: "+[s[1],s[2]].filter(Boolean).join(" ").replace(/\n/g," ")}));
         s[0].split("\n").filter(Boolean).forEach((t,i)=>box.appendChild(h("span",{text:(i+1)+". "+t}))); b.remove(); }
       else{ b.disabled=false; toast("Couldn't load the steps. Check your connection and try again."); }}});
-  const combo=(v,miss)=>h("div",{class:"combo"},h("b",{text:v[0].map(nm).join(" + ")}),h("span",{text:"Makes: "+makes(v)}),
+  const combo=(v,miss)=>h("div",{class:"combo"},h("b",{text:v[0].map(nm).join(" + ")}),h("div",{class:"lazyrow minis"},v[0].map(i=>lazyPic(nm(i),()=>sheetAllCombos(d),"combos"))),h("span",{text:"Makes: "+makes(v)}),
     v[3]?h("div",{class:"acts"},h("span",{class:"note",text:"Also needs:"}),v[3].map(i=>(DB.TQ&&DB.TQ[i])?h("button",{class:"btn small",type:"button",text:DB.T[i]+" \u203a",onclick:()=>sheetTemplate(d,DB.T[i],DB.TQ[i],cols)}):h("span",{class:"tag",text:DB.T[i]}))):null, how(v));
   const addBtn=(names,label,after)=>ed?h("button",{class:"btn small",type:"button",text:label,onclick:async e=>{e.target.disabled=true; for(const n of names){let c=null; try{c=await grab(n.split(" // ")[0]);}catch(err){} if(!c){toast(netError());e.target.disabled=false;return;} addCard(d,c,"main");} sfx("draw"); toast(names.join(" and ")+" added."); sheetAllCombos(d);}}):null;
   const group=g=>{const names=g.miss.map(nm), n=g.list.length, withC=[...new Set(g.list.flatMap(v=>v[0]).filter(i=>!g.miss.includes(i)).map(nm))];
@@ -1953,7 +1957,7 @@ async function sheetAllCombos(d,mode){ if(mode!=null)comboNear=mode==="near"; co
     const moreB=h("button",{class:"btn small",type:"button",text:"Show the combo"+(n===1?"":"s"),onclick:()=>show(shown?10:3)});
     const top=g.list[0], partners=top[0].filter(i=>!g.miss.includes(i)).map(nm);
     if(near){show(1); if(n>1)moreB.textContent="Show more ("+(n-1)+" left)";}
-    return h("div",{class:"combo"},h("div",{class:"lazyrow"},names.map(lazyPic)),h("b",{text:"Add "+names.join(" + ")}),
+    return h("div",{class:"combo"},h("div",{class:"lazyrow"},names.map(n=>lazyPic(n,()=>sheetAllCombos(d),"combos"))),h("b",{text:"Add "+names.join(" + ")}),
       near?h("span",{text:"Why add "+(names.length>1?"them":"it")+": with your "+partners.join(" and ")+", "+(names.length>1?"they make":"it makes")+" "+makes(top).toLowerCase()+"."+(n>1?" It also finishes "+(n-1)+" more combo"+(n===2?"":"s")+" with "+(withC.filter(x=>!partners.includes(x)).slice(0,4).join(", ")||"the same cards")+".":"")})
         :h("span",{text:"Completes "+n+" combo"+(n===1?"":"s")+" with "+withC.slice(0,6).join(", ")+(withC.length>6?" and "+(withC.length-6)+" more of your cards":"")+"."}),
       near?null:h("span",{class:"note",text:"Top result makes: "+makes(g.list[0])}),h("div",{class:"acts"},addBtn(names,"Add "+(names.length>1?"both":"it")),near&&n<=1?null:moreB),more);};
@@ -1985,7 +1989,7 @@ function sheetCombos(d){const r=findCombos(d), ed=mine(d);
 function sheetUpgrades(d){const ups=findUpgrades(d), ed=mine(d);
   openSheet(h("h2",{text:"Better versions"}),
     h("p",{class:"note",text:"Cards in your deck that have a plainly stronger version. Newer or older cards aren't legal everywhere, so check the swap is allowed where you play."}),
-    ups.length?ups.map(u=>h("div",{class:"combo"},h("b",{text:u.from+" \u2192 "+u.to}),h("span",{text:u.why}),
+    ups.length?ups.map(u=>h("div",{class:"combo"},h("div",{class:"lazyrow"},[u.from,u.to].map(n=>lazyPic(n,()=>sheetUpgrades(d),"better versions"))),h("b",{text:u.from+" \u2192 "+u.to}),h("span",{text:u.why}),
       ed?h("button",{class:"btn small",type:"button",text:"Swap it in",onclick:async e=>{e.target.disabled=true; let c=null; try{c=await grab(u.to);}catch(err){} if(!c){toast(netError());e.target.disabled=false;return;}
         for(const x of d.cards.filter(x=>x.b!=="side"&&x.c.name===u.from)){const t=d.cards.find(y=>y.b===x.b&&y.c.name===c.name); if(t){t.q=Math.min(99,t.q+x.q);d.cards.splice(d.cards.indexOf(x),1);} else x.c=c;}
         saveDeck(d); sfx("play"); toast(u.from+" swapped for "+u.to+"."); sheetUpgrades(d);}}):null))
