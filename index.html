@@ -1141,7 +1141,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 13, 8:50 AM";
+const BUILD="Dec 13, 9:05 AM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
@@ -1829,6 +1829,21 @@ function lazyPic(name){const box=h("div",{class:"lazypic"}); grab(name.split(" /
 async function themeCards(t,id,cmdr){const key=t.k+"|"+id.join("")+"|"+cmdr; if(themeCache.has(key))return themeCache.get(key);
   const q=(id.length?"id<="+id.join(""):"id=c")+(cmdr?" f:commander":"")+" -t:land "+t.q; const j=await sf("/cards/search?order=edhrec&q="+encodeURIComponent(q));
   const cards=(j.data||[]).slice(0,40).map(fromScryfall).filter(Boolean); cards.forEach(remember); themeCache.set(key,cards); return cards;}
+async function sheetTemplate(d,name,query,cols){
+  const ed=mine(d), back=()=>sheetAllCombos(d), cmdr=finishPlan(d).cmdr;
+  openSheet(h("h2",{text:name}),h("p",{class:"note",text:"Finding cards that count as: "+name+"…"}));
+  const key="tpl|"+name+"|"+cols.join("")+cmdr; let cards=themeCache.get(key), failed=false;
+  if(!cards){ try{const j=await sf("/cards/search?order=edhrec&q="+encodeURIComponent((cols.length?"id<="+cols.join(""):"id=c")+(cmdr?" f:commander":"")+" ("+query+")")); cards=(j.data||[]).map(fromScryfall).filter(Boolean); cards.forEach(remember); themeCache.set(key,cards);}catch(e){cards=[];failed=true;} }
+  let n=8; const draw=()=>{const own=deckNames(d), k=c=>c.name.split(" // ")[0].toLowerCase(), mineC=cards.filter(c=>own.has(k(c))), rest=cards.filter(c=>!own.has(k(c)));
+    const onAdd=ed?c=>{addCard(d,c,"main"); sfx("draw"); toast(c.name+" added.");}:null;
+    openSheet(h("h2",{text:name}),
+      h("p",{class:"note",text:"The combo needs any one card of this kind. These are the most played ones in your colors."}),
+      failed?h("p",{class:"warnline",text:netError()}):null,
+      mineC.length?h("p",{text:"Already in your deck: "+mineC.slice(0,8).map(c=>c.name).join(", ")+(mineC.length>8?" and more":"")+"."}):(!failed?h("p",{text:"You don't have one in the deck yet."}):null),
+      rest.length?sugGrid(rest.slice(0,n),onAdd,draw):(!failed?h("p",{class:"note",text:"No other cards found."}):null),
+      h("div",{class:"acts"},rest.length>n?act("Show more",()=>{n+=8;draw();}):null,act("\u2039 Back to combos",back)));};
+  draw();
+}
 async function sheetStaples(d){
   const ed=mine(d), id=deckIdentity(d), cmdr=finishPlan(d).cmdr, T="Best staples for your colors";
   openSheet(h("h2",{text:T}),h("p",{class:"note",text:"Finding the most played cards in your colors…"}));
@@ -1873,7 +1888,7 @@ async function sheetFinish(d){
   draw();
 }
 let comboDB=null, comboSteps=null;
-async function loadCombos(){ if(!comboDB){const r=await fetch("combos.json?2"); if(!r.ok)throw new Error("combos"); comboDB=await r.json();} return comboDB; }
+async function loadCombos(){ if(!comboDB){const r=await fetch("combos.json?3"); if(!r.ok)throw new Error("combos"); comboDB=await r.json();} return comboDB; }
 async function loadSteps(){ if(!comboSteps){try{const r=await fetch("combosteps.json?2"); comboSteps=r.ok?await r.json():{};}catch(e){comboSteps={};}} return comboSteps; }
 async function sheetAllCombos(d){
   openSheet(h("h2",{text:"Every known combo"}),h("p",{class:"note",text:"Loading the combo list. The first time takes a few seconds."}));
@@ -1886,7 +1901,7 @@ async function sheetAllCombos(d){
         s[0].split("\n").filter(Boolean).forEach((t,i)=>box.appendChild(h("span",{text:(i+1)+". "+t}))); b.remove(); }
       else{ box.appendChild(h("a",{class:"btn small",href:"https://commanderspellbook.com/combo/"+v[4]+"/",target:"_blank",rel:"noopener",text:"Open the steps on Commander Spellbook"})); b.remove(); }}});
   const combo=(v,miss)=>h("div",{class:"combo"},h("b",{text:v[0].map(nm).join(" + ")}),h("span",{text:"Makes: "+makes(v)}),
-    v[3]?h("span",{class:"note",text:"Also needs: "+v[3].map(i=>DB.T[i]).join(", ")}):null, how(v));
+    v[3]?h("div",{class:"acts"},h("span",{class:"note",text:"Also needs:"}),v[3].map(i=>(DB.TQ&&DB.TQ[i])?h("button",{class:"btn small",type:"button",text:DB.T[i]+" \u203a",onclick:()=>sheetTemplate(d,DB.T[i],DB.TQ[i],cols)}):h("span",{class:"tag",text:DB.T[i]}))):null, how(v));
   const addBtn=(names,label,after)=>ed?h("button",{class:"btn small",type:"button",text:label,onclick:async e=>{e.target.disabled=true; for(const n of names){let c=null; try{c=await grab(n.split(" // ")[0]);}catch(err){} if(!c){toast(netError());e.target.disabled=false;return;} addCard(d,c,"main");} sfx("draw"); toast(names.join(" and ")+" added."); sheetAllCombos(d);}}):null;
   const group=g=>{const names=g.miss.map(nm), n=g.list.length, withC=[...new Set(g.list.flatMap(v=>v[0]).filter(i=>!g.miss.includes(i)).map(nm))];
     const more=h("div",{}); let shown=0; const show=k=>{g.list.slice(shown,shown+k).forEach(v=>more.appendChild(combo(v))); shown+=k; if(shown>=n)moreB.remove(); else moreB.textContent="Show more ("+(n-shown)+" left)";};
