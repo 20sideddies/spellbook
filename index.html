@@ -117,6 +117,8 @@ main{max-width:860px;margin:0 auto;padding:16px}
 #sheet.open{display:flex}
 #sheet .box{background:var(--bg);width:100%;max-width:560px;max-height:88%;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:12px}
 #sheet .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#sheet .acts>:last-child:nth-child(odd){grid-column:1/-1} /* symmetry: a button left alone on the last row stretches across instead of sitting on the left */
+#sheet .acts+.acts{margin-top:8px}
 #toast{position:fixed;left:16px;right:64px;top:calc(env(safe-area-inset-top,0px) + 44px);bottom:auto;z-index:50;margin:auto;max-width:520px;background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 14px;display:none;font-size:15px}
 textarea.field{width:100%;min-height:150px;font-size:14px}
 @media (min-width:760px){body{padding-bottom:0}.tabs{position:sticky;top:0;bottom:auto;border-top:0;border-bottom:1px solid var(--line);justify-content:center}.tabs a{flex:0 0 160px}#sheet{align-items:center}#sheet .box{border-radius:18px}#toast{bottom:auto}}
@@ -1160,7 +1162,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 13, 6:25 PM";
+const BUILD="Dec 13, 6:50 PM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
@@ -1658,8 +1660,8 @@ function sheetLifeTools(){const S=lifeS;
       S.players.length>2?act(S.seat==="ends"?"Seating: players at the ends (tap for sides)":"Seating: players along the sides (tap for ends)",()=>{S.seat=S.seat==="ends"?"sides":"ends";saveLife();sfx("click");closeSheet();}):null,
       act("Flip a coin",()=>{sfx("flip");toast(Math.random()<.5?"Heads":"Tails");}),
       act("New game (reset life)",()=>{newLife(S.players.length,S.start,true);sfx("shuffle");closeSheet();}),
-      act("Change players or starting life",()=>{lifeSetup={n:S.players.length,start:S.start};lifeS=null;saveLife();closeSheet();}),
-      act("Leave the table",()=>{closeSheet();location.hash="";})));
+      act("Change players or starting life",()=>{lifeSetup={n:S.players.length,start:S.start};lifeS=null;saveLife();closeSheet();})),
+    h("div",{class:"acts"},act("Leave the table",()=>{closeSheet();location.hash="";})));
 }
 function applyBg(){const b=BGS.find(x=>x.id===bgId)||BGS[0]; document.body.style.setProperty("--bgimg","url("+b.f+")");}
 const BGR=13; const thumbPos=n=>((n%18)*100/17)+"% "+(BGR>1?Math.floor(n/18)*100/(BGR-1):0)+"%;background-size:1800% "+(BGR*100)+"%"; /* thumbnails sit in an 18-wide grid picture */
