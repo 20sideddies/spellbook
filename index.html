@@ -1141,7 +1141,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 13, 8:35 AM";
+const BUILD="Dec 13, 8:50 AM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
@@ -1832,14 +1832,14 @@ async function themeCards(t,id,cmdr){const key=t.k+"|"+id.join("")+"|"+cmdr; if(
 async function sheetStaples(d){
   const ed=mine(d), id=deckIdentity(d), cmdr=finishPlan(d).cmdr, T="Best staples for your colors";
   openSheet(h("h2",{text:T}),h("p",{class:"note",text:"Finding the most played cards in your colors…"}));
-  const groups=[{k:"st-spell",label:"Most played spells",q:"-t:land"},{k:"st-rock",label:"Mana rocks and ramp",q:'-t:land mv<=3 (o:"{T}: Add" or o:"search your library for a basic land")'},{k:"st-land",label:"Most played lands",q:"t:land -t:basic"}];
+  const groups=[{k:"st-rock",label:"Mana rocks and ramp",q:'-t:land mv<=3 (o:"{T}: Add" or o:"search your library for a basic land")'},{k:"st-rem",label:"Removal and board wipes",q:"-t:land (otag:removal or otag:board-wipe)"},{k:"st-draw",label:"Card draw",q:"-t:land otag:card-advantage"},{k:"st-spell",label:"Other most played spells",q:"-t:land"},{k:"st-land",label:"Most played lands",q:"t:land -t:basic"}];
   let failed=false; const base=(id.length?"id<="+id.join(""):"id=c")+(cmdr?" f:commander":"")+" ";
   for(const g of groups){const key=g.k+"|"+base; try{ if(!themeCache.has(key)){const j=await sf("/cards/search?order=edhrec&q="+encodeURIComponent(base+g.q)); const cs=(j.data||[]).slice(0,120).map(fromScryfall).filter(Boolean); cs.forEach(remember); themeCache.set(key,cs);} g.cards=themeCache.get(key);}catch(e){g.cards=[];failed=true;} }
   const shown={}; const draw=()=>{const own=deckNames(d), used=new Set(), onAdd=ed?c=>{addCard(d,c,"main"); sfx("draw"); toast(c.name+" added.");}:null;
     openSheet(h("h2",{text:T}),
       h("p",{class:"note",text:(id.length?"Colors: "+id.join("")+". ":"")+"These are the most played "+(cmdr?"Commander ":"")+"cards in your colors that aren't in "+d.name+" yet, most popular first. Tap a card to see it large."}),
       failed?h("p",{class:"warnline",text:netError()}):null,
-      groups.map(g=>{const list=g.cards.filter(c=>{const k=c.name.split(" // ")[0].toLowerCase(); if(own.has(k)||used.has(k))return false; used.add(k); return true;}), n=shown[g.k]||6;
+      groups.map(g=>{const n=shown[g.k]||6, list=g.cards.filter(c=>{const k=c.name.split(" // ")[0].toLowerCase(); return !(own.has(k)||used.has(k));}); list.slice(0,n).forEach(c=>used.add(c.name.split(" // ")[0].toLowerCase()));
         return [h("h3",{text:g.label}),list.length?sugGrid(list.slice(0,n),onAdd,draw):h("p",{class:"note",text:"You already have all the ones I found."}),
           list.length>n?h("div",{class:"acts"},act("Show more",()=>{shown[g.k]=n+8;draw();})):null];}),
       h("div",{class:"acts"},act("\u2039 Back to Optimize",()=>sheetOptimize(d))));};
