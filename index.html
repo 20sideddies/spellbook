@@ -1141,7 +1141,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 13, 9:05 AM";
+const BUILD="Dec 13, 9:25 AM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
@@ -1810,13 +1810,13 @@ function sheetScan(d){
     h("h3",{text:"Combos ("+r.combos.full.length+" complete, "+r.combos.near.length+" one card away)"}),
     r.combos.full.concat(r.combos.near).length?[r.combos.full.map(x=>h("div",{class:"combo"},h("b",{text:x.cards.join(" + ")}),h("span",{text:x.what}))),
       r.combos.near.map(x=>h("div",{class:"combo"},h("b",{text:x.cards.join(" + ")}),h("span",{text:x.what}),h("span",{class:"note",text:"You're missing "+x.miss+"."}),getAdd(x.miss,"Add "+x.miss,c=>{addCard(d,c,"main");toast(x.miss+" added.");})))]:h("p",{class:"note",text:"None of the "+COMBOS.length+" combos on my list are in this deck or one card away."}),
-    h("div",{class:"acts"},act("Check every known combo",()=>sheetAllCombos(d),true)),
+    h("div",{class:"acts"},act("Check every known combo",()=>sheetAllCombos(d,"all"),true)),
     h("h3",{text:"Better versions ("+r.ups.length+")"}),
     r.ups.length?h("div",{class:"acts"},act("See "+r.ups.length+" swap"+(r.ups.length===1?"":"s"),()=>sheetUpgrades(d))):h("p",{class:"note",text:"No plainly better versions found from the "+UPGRADES.length+" on my list."}));
 }
 function sheetOptimize(d){
   openSheet(h("h2",{text:"Optimize "+d.name}),h("p",{class:"note",text:"Tools that look at your whole deck and suggest improvements. Nothing changes until you approve it."}),
-    h("div",{class:"acts"},act("Finish this deck",()=>sheetFinish(d),true),act("Best staples for my colors",()=>sheetStaples(d),true),act("Full deck scan",()=>sheetScan(d),true),act("Every known combo",()=>sheetAllCombos(d),true),act("Optimize lands",()=>sheetLands(d,"best")),act("Deck check-up",()=>openSheet(h("h2",{text:"Deck check-up"}),checkup(d).map(t=>h("p",{text:t})))),
+    h("div",{class:"acts"},act("Finish this deck",()=>sheetFinish(d),true),act("Best staples for my colors",()=>sheetStaples(d),true),act("Full deck scan",()=>sheetScan(d),true),act("Every known combo",()=>sheetAllCombos(d,"all"),true),act("Optimize lands",()=>sheetLands(d,"best")),act("Deck check-up",()=>openSheet(h("h2",{text:"Deck check-up"}),checkup(d).map(t=>h("p",{text:t})))),
       act("Combos and win lines",()=>sheetCombos(d)),act("Better versions",()=>sheetUpgrades(d))));
 }
 async function grab(name){ if(!cache.has(name.toLowerCase()))await fetchCards([name]); return cache.get(name.toLowerCase())||null; }
@@ -1879,19 +1879,21 @@ async function sheetFinish(d){
       h("div",{class:"stats"},[[f.count,"cards now"],[Math.max(0,f.left),"to go"],[f.lands+" / "+f.wantLands,"lands"]].map(([n,l])=>h("div",{class:"stat"},h("b",{text:n}),h("span",{text:l})))),
       h("p",{text:f.left<=0?"The deck is at "+f.count+" of "+f.size+" cards. Anything you add now means cutting something.":"You need "+f.left+" more card"+(f.left===1?"":"s")+" to reach "+f.size+": about "+Math.min(f.left,f.needLands)+" land"+(f.needLands===1?"":"s")+" and "+Math.max(0,f.room)+" spell"+(f.room===1?"":"s")+"."}),
       f.needLands>0?h("div",{class:"acts"},act("Build the land base ("+f.wantLands+" lands)",()=>sheetLands(d,"best"),true)):null,
+      h("div",{class:"acts"},act("Finish unfinished combos",()=>sheetAllCombos(d,"near"),f.needLands<=0)),
       f.left>0&&f.room<=0?h("p",{class:"note",text:"Once the lands are in, the deck is full. The ideas below are swaps for your weaker cards."}):null,
       id.length?h("p",{class:"note",text:"Colors: "+id.join("")+". Suggestions are the most played cards in those colors that match what your deck is doing."}):null,
       themes.length?themes.map(block):h("p",{class:"note",text:"I couldn't spot a clear theme yet. Add a few more cards and try again."}),
       failed?h("p",{class:"warnline",text:netError()}):null,
       short.length?[h("h3",{text:"Basics the deck is short on"}),short.map(x=>{const cs=x.sugg.filter(nm=>!own.has(nm.toLowerCase())).map(nm=>cache.get(nm.toLowerCase())).filter(Boolean); return [h("p",{text:x.label+": "+x.have+" in the deck, aim for about "+x.want+"."}),cs.length?sugGrid(cs,onAdd,draw):h("div",{class:"acts"},x.sugg.map(nm=>roleB(nm)||h("span",{class:"tag",text:nm})))];})]:null,
-      h("div",{class:"acts"},act("Best staples for my colors",()=>sheetStaples(d)),act("Check every known combo",()=>sheetAllCombos(d)),act("Full deck scan",()=>sheetScan(d))));};
+      h("div",{class:"acts"},act("Best staples for my colors",()=>sheetStaples(d)),act("Check every known combo",()=>sheetAllCombos(d,"all")),act("Full deck scan",()=>sheetScan(d))));};
   draw();
 }
 let comboDB=null, comboSteps=null;
 async function loadCombos(){ if(!comboDB){const r=await fetch("combos.json?3"); if(!r.ok)throw new Error("combos"); comboDB=await r.json();} return comboDB; }
 async function loadSteps(){ if(!comboSteps){try{const r=await fetch("combosteps.json?2"); comboSteps=r.ok?await r.json():{};}catch(e){comboSteps={};}} return comboSteps; }
-async function sheetAllCombos(d){
-  openSheet(h("h2",{text:"Every known combo"}),h("p",{class:"note",text:"Loading the combo list. The first time takes a few seconds."}));
+let comboNear=false;
+async function sheetAllCombos(d,mode){ if(mode!=null)comboNear=mode==="near"; const near=comboNear, TT=near?"Finish your combos":"Every known combo";
+  openSheet(h("h2",{text:TT}),h("p",{class:"note",text:"Loading the combo list. The first time takes a few seconds."}));
   let DB; try{DB=await loadCombos();}catch(e){openSheet(h("h2",{text:"Every known combo"}),h("p",{text:"Couldn't load the combo list. Check your connection and try again."})); return;}
   const ed=mine(d), sc=scanDeck(d), st=deckStats(d), cols=sc.cols.length?sc.cols:COLORS.filter(k=>st.pips[k]);
   const r=matchCombos(deckNames(d),cols,DB), nm=i=>DB.N[i], own=deckNames(d), has=i=>own.has(nm(i).split(" // ")[0].toLowerCase());
@@ -1906,20 +1908,25 @@ async function sheetAllCombos(d){
   const group=g=>{const names=g.miss.map(nm), n=g.list.length, withC=[...new Set(g.list.flatMap(v=>v[0]).filter(i=>!g.miss.includes(i)).map(nm))];
     const more=h("div",{}); let shown=0; const show=k=>{g.list.slice(shown,shown+k).forEach(v=>more.appendChild(combo(v))); shown+=k; if(shown>=n)moreB.remove(); else moreB.textContent="Show more ("+(n-shown)+" left)";};
     const moreB=h("button",{class:"btn small",type:"button",text:"Show the combo"+(n===1?"":"s"),onclick:()=>show(shown?10:3)});
+    const top=g.list[0], partners=top[0].filter(i=>!g.miss.includes(i)).map(nm);
+    if(near){show(1); if(n>1)moreB.textContent="Show more ("+(n-1)+" left)";}
     return h("div",{class:"combo"},h("div",{class:"lazyrow"},names.map(lazyPic)),h("b",{text:"Add "+names.join(" + ")}),
-      h("span",{text:"Completes "+n+" combo"+(n===1?"":"s")+" with "+withC.slice(0,6).join(", ")+(withC.length>6?" and "+(withC.length-6)+" more of your cards":"")+"."}),
-      h("span",{class:"note",text:"Top result makes: "+makes(g.list[0])}),h("div",{class:"acts"},addBtn(names,"Add "+(names.length>1?"both":"it")),moreB),more);};
+      near?h("span",{text:"Why add "+(names.length>1?"them":"it")+": with your "+partners.join(" and ")+", "+(names.length>1?"they make":"it makes")+" "+makes(top).toLowerCase()+"."+(n>1?" It also finishes "+(n-1)+" more combo"+(n===2?"":"s")+" with "+(withC.filter(x=>!partners.includes(x)).slice(0,4).join(", ")||"the same cards")+".":"")})
+        :h("span",{text:"Completes "+n+" combo"+(n===1?"":"s")+" with "+withC.slice(0,6).join(", ")+(withC.length>6?" and "+(withC.length-6)+" more of your cards":"")+"."}),
+      near?null:h("span",{class:"note",text:"Top result makes: "+makes(g.list[0])}),h("div",{class:"acts"},addBtn(names,"Add "+(names.length>1?"both":"it")),near&&n<=1?null:moreB),more);};
   const pager=(arr,fn,step)=>{const box=h("div",{}); let shown=0; const b=h("button",{class:"btn small",type:"button",text:"",onclick:()=>go()});
     const go=()=>{arr.slice(shown,shown+step).forEach(x=>box.appendChild(fn(x))); shown+=step; if(shown>=arr.length)b.remove(); else b.textContent="Show more ("+(arr.length-shown)+" left)";};
     go(); return [box,arr.length>step?b:null];};
-  openSheet(h("h2",{text:"Every known combo"}),
+  openSheet(h("h2",{text:TT}),
+    near?h("p",{text:r.full.length?"Your deck already has "+r.full.length+" complete combo"+(r.full.length===1?"":"s")+". These cards would finish more.":"Your deck has no complete combo yet. These cards would finish one."}):null,
     h("p",{class:"note",text:"Checked "+d.name+" against "+DB.V.length.toLocaleString()+" combos from Commander Spellbook"+(cols.length?", keeping to your colors ("+cols.join("")+")":"")+". Nothing changes until you tap Add."}),
-    h("h3",{text:"Already in your deck ("+r.full.length+")"}),
-    r.full.length?pager(r.full,v=>combo(v),8):h("p",{class:"note",text:"No complete combos yet."}),
+    near?null:h("h3",{text:"Already in your deck ("+r.full.length+")"}),
+    near?null:(r.full.length?pager(r.full,v=>combo(v),8):h("p",{class:"note",text:"No complete combos yet."})),
     h("h3",{text:"One card away ("+r.one.length+" cards)"}),
-    r.one.length?[h("p",{class:"note",text:"Each card below finishes a combo with cards you already have. The ones at the top unlock the most."}),pager(r.one,group,8)]:h("p",{class:"note",text:"Nothing is one card short."}),
+    r.one.length?[h("p",{class:"note",text:"Each card below finishes a combo with cards you already have. The ones at the top unlock the most."}),pager(r.one,group,near?5:8)]:h("p",{class:"note",text:"Nothing is one card short."}),
     h("h3",{text:"Two cards away ("+r.two.length+" pairs)"}),
-    r.two.length?pager(r.two,group,6):h("p",{class:"note",text:"Nothing is two cards short."}),
+    r.two.length?pager(r.two,group,near?4:6):h("p",{class:"note",text:"Nothing is two cards short."}),
+    near?h("div",{class:"acts"},act("See every combo, including complete ones",()=>sheetAllCombos(d,"all")),act("\u2039 Back to Finish this deck",()=>sheetFinish(d))):null,
     h("p",{class:"note",text:"Combo data from Commander Spellbook (commanderspellbook.com), used under the MIT license. It was built for Commander, so check a card is legal in the format you play."}));
 }
 function sheetCombos(d){const r=findCombos(d), ed=mine(d);
@@ -1928,7 +1935,7 @@ function sheetCombos(d){const r=findCombos(d), ed=mine(d);
     near&&ed?h("button",{class:"btn small",type:"button",text:"Add "+x.miss,onclick:async e=>{e.target.disabled=true; let c=null; try{c=await grab(x.miss);}catch(err){} if(!c){toast(netError());e.target.disabled=false;return;} addCard(d,c,"main"); sfx("draw"); toast(x.miss+" added."); sheetCombos(d);}}):null);
   openSheet(h("h2",{text:"Combos and win lines"}),
     h("p",{class:"note",text:"Checked against "+COMBOS.length+" well-known combos. It's a starter list, not every combo in Magic."}),
-    h("div",{class:"acts"},act("Check every known combo",()=>sheetAllCombos(d),true)),
+    h("div",{class:"acts"},act("Check every known combo",()=>sheetAllCombos(d,"all"),true)),
     h("h3",{text:"In your deck ("+r.full.length+")"}),r.full.length?r.full.map(x=>box(x)):h("p",{class:"note",text:"None of the known combos are complete yet."}),
     h("h3",{text:"One card away ("+r.near.length+")"}),r.near.length?r.near.map(x=>box(x,true)):h("p",{class:"note",text:"Nothing is one card short."}));
 }
