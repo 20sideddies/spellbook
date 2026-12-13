@@ -1162,7 +1162,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 13, 7:00 PM";
+const BUILD="Dec 13, 7:20 PM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
@@ -1666,10 +1666,18 @@ function sheetLifeTools(){const S=lifeS;
 function applyBg(){const b=BGS.find(x=>x.id===bgId)||BGS[0]; document.body.style.setProperty("--bgimg","url("+b.f+")");}
 const BGR=13; const thumbPos=n=>((n%18)*100/17)+"% "+(BGR>1?Math.floor(n/18)*100/(BGR-1):0)+"%;background-size:1800% "+(BGR*100)+"%"; /* thumbnails sit in an 18-wide grid picture */
 const bgPre=new Map(); let bgWant=null;
-function preBg(id){const b=BGS.find(x=>x.id===id); if(!b)return Promise.resolve(false); /* load a picture ahead of time so swapping never flashes black */
-  if(!bgPre.has(id)){ if(bgPre.size>24)bgPre.delete(bgPre.keys().next().value); const im=new Image(); const p=new Promise(r=>{im.onload=()=>{(im.decode?im.decode():Promise.resolve()).then(()=>r(true),()=>r(true));}; im.onerror=()=>{bgPre.delete(id);r(false);};}); im.src=b.f; p.im=im; bgPre.set(id,p);}
+function preBg(id){const b=BGS.find(x=>x.id===id); if(!b)return Promise.resolve(false); /* load a picture ahead of time so swapping never flashes black; a failed load is retried quietly before giving up */
+  if(!bgPre.has(id)){ if(bgPre.size>24)bgPre.delete(bgPre.keys().next().value);
+    const p=new Promise(r=>{let tries=0; const go=()=>{const im=new Image(); p.im=im;
+        im.onload=()=>{(im.decode?im.decode():Promise.resolve()).then(()=>r(true),()=>r(true));};
+        im.onerror=()=>{ if(++tries<4)setTimeout(go,350*tries); else{bgPre.delete(id);r(false);} };
+        im.src=b.f+(tries?(b.f.includes("?")?"&":"?")+"r="+tries:""); };
+      setTimeout(go,0);});
+    bgPre.set(id,p);}
   return bgPre.get(id);}
-function nearBg(){const i=BGS.findIndex(b=>b.id===bgId); if(i<0)return; [1,-1,2,-2,3,-3,4,5,6].forEach(k=>preBg(BGS[(i+k+BGS.length)%BGS.length].id));}
+let nearT=0;
+function nearBg(){const i=BGS.findIndex(b=>b.id===bgId); if(i<0)return; clearTimeout(nearT); /* fetch the neighbours one after another, so the phone is never juggling lots of downloads at once */
+  const ids=[1,-1,2,-2,3,4].map(k=>BGS[(i+k+BGS.length)%BGS.length].id); let n=0; const step=()=>{ if(n>=ids.length||BGS[i].id!==bgId)return; preBg(ids[n++]).then(()=>{nearT=setTimeout(step,60);}); }; step();}
 function setBg(id){bgId=id; bgWant=id; ls.set("sb.bg",id); sfx("flip"); const slow=setTimeout(()=>{ if(bgWant===id)hint("Loading picture…"); },450);
   preBg(id).then(ok=>{ clearTimeout(slow); if(bgWant!==id)return; if(!ok){toast("Couldn't load that picture. Check your connection.");return;} applyBg(); if(route.v==="home"&&!$("#sheet").classList.contains("open"))render(); nearBg(); });}
 const artCur={id:null,im:null};
