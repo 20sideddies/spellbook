@@ -1147,7 +1147,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 13, 4:25 PM";
+const BUILD="Dec 13, 4:45 PM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
@@ -1837,7 +1837,7 @@ async function sheetScan(d){
 }
 function sheetOptimize(d){
   openSheet(h("h2",{text:"Optimize "+d.name}),h("p",{class:"note",text:"Tools that look at your whole deck and suggest improvements. Nothing changes until you approve it."}),
-    h("div",{class:"acts"},act("Finish this deck",()=>sheetFinish(d),true),(()=>{const f=finishPlan(d); return f.left<0?act("Cards to cut ("+(-f.left)+" over)",()=>sheetCuts(d),true):null;})(),act("Best staples for my colors",()=>sheetStaples(d)),act("Every known combo",()=>sheetAllCombos(d,"all")),act("Optimize lands",()=>sheetLands(d,"best")),(()=>{const f=finishPlan(d); return f.left>=0?act("Cards to cut",()=>sheetCuts(d)):null;})()));
+    h("div",{class:"acts"},act("Finish this deck",()=>sheetFinish(d),true),(()=>{const f=finishPlan(d); return f.left<0?act("Cards to cut ("+(-f.left)+" over)",()=>sheetCuts(d),true):null;})(),act("Best staples for my colors",()=>sheetStaples(d)),act("Every known combo",()=>sheetAllCombos(d,"all")),act("Optimize lands",()=>sheetLands(d,"best")),act("Special lands for my colors",()=>sheetSpecialLands(d)),(()=>{const f=finishPlan(d); return f.left>=0?act("Cards to cut",()=>sheetCuts(d)):null;})()));
 }
 let grabWait=null;
 function prefetch(names){const need=[...new Set(names.map(n=>n.split(" // ")[0]))].filter(n=>!cache.has(n.toLowerCase())); if(need.length){const p=fetchCards(need).catch(()=>{}).then(()=>{if(grabWait===p)grabWait=null;}); grabWait=p;}}
@@ -1942,6 +1942,19 @@ async function sheetCuts(d){
       p.safe?h("p",{class:"note",text:"I left out "+p.safe+" card"+(p.safe===1?"":"s")+" that are part of a complete combo in the deck."}):null,
       h("div",{class:"acts"},p.list.length>n?act("Show more",()=>{n+=8;draw();}):null,act("\u2039 Back to Finish this deck",()=>sheetFinish(d))));};
   draw();
+}
+async function sheetSpecialLands(d){
+  const ed=mine(d), T="Special lands for your colors", again=()=>sheetSpecialLands(d); let r=scanDeck(d);
+  const need=r.lands.map(u=>u.n).filter(n=>!cache.has(n.toLowerCase())); if(need.length){openSheet(h("h2",{text:T}),h("p",{class:"note",text:"Finding lands that suit your deck…"})); try{await fetchCards(need);}catch(e){}}
+  const an=w=>(/^[AEIOU]/i.test(w)?"an ":"a ")+w, names=r.lands.map(u=>u.n).filter(n=>cache.has(n.toLowerCase()));
+  const put=(u,swap)=>{const c=cache.get(u.n.toLowerCase()); if(!c){toast(netError());return;} if(swap){const b=d.cards.find(e=>e.b!=="side"&&e.c.name===u.swap); if(b){b.q--; if(b.q<1)d.cards.splice(d.cards.indexOf(b),1);}} addCard(d,c,"main"); sfx("land"); softRender(); toast(swap?u.swap+" swapped for "+u.n+".":u.n+" added."); again();};
+  openSheet(h("h2",{text:T}),
+    h("p",{class:"note",text:"These lands make mana just like a basic land, but each one also does something extra. Swapping a basic for one is a free upgrade: the deck stays the same size and your colors stay the same."}),
+    r.lands.length?r.lands.map(u=>{const hasBasic=u.swap&&d.cards.some(e=>e.b!=="side"&&e.c.name===u.swap), c=cache.get(u.n.toLowerCase());
+      return h("div",{class:"combo cutrow"},c?h("button",{class:"pic",type:"button","aria-label":"Details for "+u.n,onclick:()=>openViewer(names.map(n=>({c:cache.get(n.toLowerCase())})),Math.max(0,names.indexOf(u.n)),"search",null,()=>[act("\u2039 Back to special lands",again)])},cardImg(c,false,true)):null,
+        h("div",{class:"cuttx"},h("b",{text:u.n}),h("span",{text:u.why}),ed?(hasBasic?h("button",{class:"btn small",type:"button",text:"Swap "+an(u.swap)+" for it",onclick:()=>put(u,true)}):h("button",{class:"btn small",type:"button",text:"Add it",onclick:()=>put(u,false)})):null));})
+      :h("p",{text:"You already have every special land I know for these colors."}),
+    h("div",{class:"acts"},act("\u2039 Back to Optimize",()=>sheetOptimize(d))));
 }
 async function sheetStaples(d){
   const ed=mine(d), id=deckIdentity(d), cmdr=finishPlan(d).cmdr, T="Best staples for your colors";
