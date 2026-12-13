@@ -693,6 +693,8 @@ function parseList(text){
   const out=[]; let board="main";
   for(let line of String(text).split(/\r?\n/)){
     line=line.trim(); if(!line||line.startsWith("//")||line.startsWith("#"))continue;
+    const hd=line.match(/^[\[(]\s*([A-Za-z ]+?)\s*[\])]:?$/); if(hd)line=hd[1];
+    if(/^(creatures?|artifacts?|instants?|sorcery|sorceries|enchantments?|lands?|planeswalkers?|battles?|spells?|other|companion|tokens?)\b:?(\s*\(\d+\))?$/i.test(line)){board="main";continue;}
     if(/^(sideboard|side)\b:?$/i.test(line)){board="side";continue;}
     if(/^(commander|command zone)\b:?$/i.test(line)){board="cmd";continue;}
     if(/^(deck|main|mainboard|maindeck)\b:?$/i.test(line)){board="main";continue;}
@@ -823,7 +825,7 @@ function landPlan(d,style,force){
   const spells=d.cards.filter(e=>e.b!=="side"&&!isLand(e.c)), n=spells.reduce((a,e)=>a+e.q,0); if(!n)return null;
   const avg=spells.reduce((a,e)=>a+e.c.mv*e.q,0)/n;
   const ramp=spells.filter(e=>e.c.mv<=2&&/(\badd \{|add one mana|search your library for (a|an|up to \w+) (basic )?(\w+ )?(land|plains|island|swamp|mountain|forest)|draw (a|two) cards?)/i.test(e.c.text)).reduce((a,e)=>a+e.q,0);
-  const cmdr=d.format==="commander"||(d.format==="free"&&n>70);
+  const cmdr=d.format==="commander"||d.cards.some(e=>e.b==="cmd")||(d.format==="free"&&n>70);
   const suggested=Math.max(cmdr?30:17,Math.min(cmdr?42:28,Math.round(cmdr?31.42+3.13*avg-.28*ramp:19.59+1.9*avg-.28*ramp)));
   const target=force==null?suggested:Math.max(1,Math.min(cmdr?60:40,Math.round(force)));
   const w={W:0,U:0,B:0,R:0,G:0};
@@ -989,6 +991,45 @@ function matchCombos(have,cols,DB){
     if(m===0)full.push(v); else{const map=m===1?one:two, k=m===1?a:a+"+"+b; let g=map.get(k); if(!g){g={miss:m===1?[a]:[a,b],list:[]};map.set(k,g);} g.list.push(v);}}
   const rank=mp=>[...mp.values()].sort((x,y)=>y.list.length-x.list.length);
   return {full,one:rank(one),two:rank(two),known};}
+const THEMES=[
+ {k:"evasion",label:"Attackers that can't be blocked",rx:/can't be blocked/i,q:'t:creature mv<=3 o:"can\'t be blocked"'},
+ {k:"equip",label:"Equipment",ty:/Equipment/,q:'t:equipment'},
+ {k:"aura",label:"Auras for your creatures",ty:/Aura/,q:'t:aura o:"enchanted creature" (o:draw or o:"gets +")'},
+ {k:"hit",label:"Rewards for hitting a player",rx:/deals combat damage to (a|an) (player|opponent)/i,q:'o:"deals combat damage to a player" (o:draw or o:treasure or o:search)'},
+ {k:"tutor",label:"Tutors",rx:/search your library for an? (card|artifact|enchantment|instant|sorcery|creature|aura|equipment)/i,q:'o:"search your library for" -o:land mv<=3 (t:instant or t:sorcery)'},
+ {k:"altwin",label:"Win-the-game cards",rx:/you win the game/i,q:'o:"you win the game"'},
+ {k:"nolose",label:"Can't-lose protection",rx:/can't lose the game|your life total can't change|you don't lose the game/i,q:'(o:"you can\'t lose the game" or o:"your life total can\'t change" or o:"you don\'t lose the game")'},
+ {k:"free",label:"Free spells",rx:/without paying (its|their) mana cost|at the beginning of your next upkeep, pay/i,q:'(o:"without paying its mana cost" or o:"beginning of your next upkeep, pay")'},
+ {k:"poison",label:"Poison",rx:/\binfect\b|\btoxic\b|poison counter/i,q:'(kw:infect or kw:toxic or o:"poison counter")'},
+ {k:"protect",label:"Protecting your creatures",rx:/gains? (hexproof|indestructible|protection from)|phases? out/i,q:'t:instant mv<=2 (o:"gains hexproof" or o:"gain hexproof" or o:"gains indestructible" or o:"gain indestructible" or o:"phases out" or o:"gains protection")'},
+ {k:"tokens",label:"Tokens",rx:/creates? .{0,60}creature tokens?/i,q:'o:create o:"creature token"'},
+ {k:"counters",label:"+1/+1 counters",rx:/\+1\/\+1 counter/i,q:'o:"+1/+1 counter"'},
+ {k:"grave",label:"Graveyard tricks",rx:/from (your|a) graveyard (to|onto) the battlefield|card from your graveyard to your hand/i,q:'(o:"from your graveyard to the battlefield" or o:"from a graveyard onto the battlefield")'},
+ {k:"life",label:"Lifegain",rx:/whenever you gain life|you gain \d+ life|lifelink/i,q:'o:"whenever you gain life"'},
+ {k:"sac",label:"Sacrifice",rx:/sacrifice (a|another) (creature|permanent|artifact)/i,q:'(o:"sacrifice a creature:" or o:"whenever you sacrifice")'},
+ {k:"spells",label:"Instants and sorceries matter",rx:/instant or sorcery spell|noncreature spell/i,q:'(o:"instant or sorcery spell" or o:"noncreature spell") -t:instant -t:sorcery'},
+ {k:"artifacts",label:"Artifacts matter",rx:/artifacts? you control|whenever an artifact|an artifact enters/i,q:'(o:"artifacts you control" or o:"artifact enters")'},
+ {k:"ench",label:"Enchantments matter",rx:/enchantments? you control|whenever an enchantment|constellation|an enchantment enters/i,q:'(o:"enchantment enters" or o:"cast an enchantment spell")'},
+ {k:"blink",label:"Blink",rx:/exile .{0,50}then return (it|that card|them) to the battlefield/i,q:'o:exile o:"then return" o:"to the battlefield under"'},
+ {k:"drawpay",label:"Rewards for drawing cards",rx:/whenever you draw/i,q:'o:"whenever you draw"'},
+ {k:"mill",label:"Mill",rx:/\bmills?\b/i,q:'kw:mill'},
+ {k:"treasure",label:"Treasure",rx:/treasure token/i,q:'o:"treasure token"'}];
+const isCmdrDeck=d=>d.format==="commander"||d.cards.some(e=>e.b==="cmd");
+function deckIdentity(d){const cm=d.cards.filter(e=>e.b==="cmd"); let src;
+  if(cm.length)src=cm.map(e=>e.c.mana_cost+" "+e.c.text).join(" "); else src=d.cards.filter(e=>e.b!=="side"&&!isLand(e.c)).map(e=>e.c.mana_cost).join(" ");
+  const out=new Set(); for(const m of src.matchAll(/\{([^}]+)\}/g))for(const k of COLORS)if(m[1].toUpperCase().split("/").includes(k))out.add(k);
+  return COLORS.filter(k=>out.has(k));}
+function deckThemes(d){const main=d.cards.filter(e=>e.b!=="side"&&!isLand(e.c)), cm=d.cards.filter(e=>e.b==="cmd"), out=[];
+  const hit=(t,c)=>(t.rx&&t.rx.test(c.text||""))||(t.ty&&t.ty.test(c.type||""));
+  for(const t of THEMES){const n=main.filter(e=>hit(t,e.c)).reduce((a,e)=>a+e.q,0), boss=cm.some(e=>hit(t,e.c)); if(n>=3||boss)out.push({k:t.k,label:t.label,q:t.q,n,score:n+(boss?5:0)});}
+  const tribes={}; for(const e of main){ if(!/Creature/.test(e.c.type))continue; const sub=(e.c.type.split(" // ")[0].split("—")[1]||"").trim().split(/\s+/).filter(Boolean); for(const s of sub)tribes[s]=(tribes[s]||0)+e.q; }
+  const top=Object.entries(tribes).sort((a,b)=>b[1]-a[1])[0]; if(top&&top[1]>=6)out.push({k:"tribe-"+top[0],label:top[0]+" creatures",q:'t:creature t:"'+top[0]+'"',n:top[1],score:top[1]});
+  return out.sort((a,b)=>b.score-a.score);}
+function finishPlan(d){const main=d.cards.filter(e=>e.b!=="side"), count=main.reduce((a,e)=>a+e.q,0), cmdr=isCmdrDeck(d)||(d.format!=="60"&&count>60), size=cmdr?100:60;
+  const lands=main.filter(e=>isLand(e.c)).reduce((a,e)=>a+e.q,0), p=landPlan(d,"best"), wantLands=p?p.suggested:(cmdr?36:24);
+  const needLands=Math.max(0,wantLands-lands), left=size-count, room=left-needLands;
+  const legends=!d.cards.some(e=>e.b==="cmd")&&cmdr?main.filter(e=>/Legendary/.test(e.c.type)&&/Creature/.test(e.c.type)):[];
+  return {count,size,cmdr,lands,wantLands,needLands,left,room,legends};}
 function findUpgrades(d){const have=deckNames(d), out=[]; for(const [from,to,why] of UPGRADES)if(have.has(from.toLowerCase())&&!have.has(to.toLowerCase()))out.push({from,to,why}); return out;}
 /*ENDPURE*/
 
@@ -1097,7 +1138,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 13, 5:40 AM";
+const BUILD="Dec 13, 6:20 AM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
@@ -1353,6 +1394,7 @@ async function importList(d,text,status){
   status.textContent="Looking up "+need.length+" card"+(need.length===1?"":"s")+"…";
   try{await fetchCards(need);}catch(e){status.textContent=netError();return;}
   const {n,missing}=addRows(d,rows);
+  if(rows.some(r=>r.b==="cmd")&&d.format!=="commander"){d.format="commander";saveDeck(d);}
   if(!missing.length||HOSTED){closeSheet(); toast("Added "+n+" card"+(n===1?"":"s")+"."+(missing.length?" Couldn't find: "+missing.slice(0,6).map(r=>r.name).join(", ")+".":"")); return;}
   /* some lines didn't match a card: look for the closest real cards and let the player choose */
   const todo=missing.slice(0,30), picks=new Map();
@@ -1766,10 +1808,41 @@ function sheetScan(d){
 }
 function sheetOptimize(d){
   openSheet(h("h2",{text:"Optimize "+d.name}),h("p",{class:"note",text:"Tools that look at your whole deck and suggest improvements. Nothing changes until you approve it."}),
-    h("div",{class:"acts"},act("Full deck scan",()=>sheetScan(d),true),act("Every known combo",()=>sheetAllCombos(d),true),act("Optimize lands",()=>sheetLands(d,"best")),act("Deck check-up",()=>openSheet(h("h2",{text:"Deck check-up"}),checkup(d).map(t=>h("p",{text:t})))),
+    h("div",{class:"acts"},act("Finish this deck",()=>sheetFinish(d),true),act("Full deck scan",()=>sheetScan(d),true),act("Every known combo",()=>sheetAllCombos(d),true),act("Optimize lands",()=>sheetLands(d,"best")),act("Deck check-up",()=>openSheet(h("h2",{text:"Deck check-up"}),checkup(d).map(t=>h("p",{text:t})))),
       act("Combos and win lines",()=>sheetCombos(d)),act("Better versions",()=>sheetUpgrades(d))));
 }
 async function grab(name){ if(!cache.has(name.toLowerCase()))await fetchCards([name]); return cache.get(name.toLowerCase())||null; }
+const themeCache=new Map();
+async function themeCards(t,id,cmdr){const key=t.k+"|"+id.join("")+"|"+cmdr; if(themeCache.has(key))return themeCache.get(key);
+  const q=(id.length?"id<="+id.join(""):"id=c")+(cmdr?" f:commander":"")+" -t:land "+t.q; const j=await sf("/cards/search?order=edhrec&q="+encodeURIComponent(q));
+  const cards=(j.data||[]).slice(0,40).map(fromScryfall).filter(Boolean); cards.forEach(remember); themeCache.set(key,cards); return cards;}
+async function sheetFinish(d){
+  const ed=mine(d), fp=finishPlan(d);
+  if(fp.legends.length){ openSheet(h("h2",{text:"Who is the commander?"}),h("p",{class:"note",text:"This deck has no commander set, so I can't tell its colors. Pick one and I'll read the deck around it."}),
+      h("div",{class:"acts"},fp.legends.slice(0,8).map(e=>act(e.c.name,()=>{ if(ed){e.b="cmd"; d.format="commander"; saveDeck(d);} sheetFinish(d);},true)))); if(ed)return; }
+  openSheet(h("h2",{text:"Finish "+d.name}),h("p",{class:"note",text:"Reading your deck and looking for cards that fit it…"}));
+  const id=deckIdentity(d), themes=deckThemes(d).slice(0,6), sc=scanDeck(d), have=deckNames(d); let failed=false;
+  for(const t of themes){ try{t.cards=await themeCards(t,id,fp.cmdr);}catch(e){t.cards=[];failed=true;} }
+  const draw=()=>{const f=finishPlan(d), own=deckNames(d), used=new Set();
+    const addB=c=>ed?h("button",{class:"btn small",type:"button",text:"Add",onclick:()=>{addCard(d,c,"main"); sfx("draw"); toast(c.name+" added."); draw();}}):null;
+    const row=c=>h("div",{class:"combo"},h("b",{text:c.name+(c.mana_cost?"  "+c.mana_cost:"")}),h("span",{class:"note",text:c.type}),h("span",{text:(c.text||"").replace(/\n/g," ").slice(0,170)+((c.text||"").length>170?"…":"")}),addB(c));
+    const block=t=>{const list=(t.cards||[]).filter(c=>{const k=c.name.split(" // ")[0].toLowerCase(); if(own.has(k)||used.has(k))return false; return true;}).slice(0,12); list.slice(0,4).forEach(c=>used.add(c.name.split(" // ")[0].toLowerCase()));
+      const box=h("div",{}); let shown=0; const b=h("button",{class:"btn small",type:"button",text:"More like these",onclick:()=>go(4)}); const go=k=>{list.slice(shown,shown+k).forEach(c=>box.appendChild(row(c))); shown+=k; if(shown>=list.length)b.remove();}; go(4);
+      return [h("h3",{text:t.label+" ("+t.n+" in the deck)"}),list.length?[box,list.length>4?b:null]:h("p",{class:"note",text:"No more suggestions for this one."})];};
+    const short=sc.roles.filter(x=>x.sugg.length);
+    const roleB=nm=>ed&&!own.has(nm.toLowerCase())?h("button",{class:"btn small",type:"button",text:"+ "+nm,onclick:async e=>{e.target.disabled=true; let c=null; try{c=await grab(nm);}catch(err){} if(!c){toast(netError());e.target.disabled=false;return;} addCard(d,c,"main"); sfx("draw"); toast(nm+" added."); draw();}}):null;
+    openSheet(h("h2",{text:"Finish "+d.name}),
+      h("div",{class:"stats"},[[f.count,"cards now"],[Math.max(0,f.left),"to go"],[f.lands+" / "+f.wantLands,"lands"]].map(([n,l])=>h("div",{class:"stat"},h("b",{text:n}),h("span",{text:l})))),
+      h("p",{text:f.left<=0?"The deck is at "+f.count+" of "+f.size+" cards. Anything you add now means cutting something.":"You need "+f.left+" more card"+(f.left===1?"":"s")+" to reach "+f.size+": about "+Math.min(f.left,f.needLands)+" land"+(f.needLands===1?"":"s")+" and "+Math.max(0,f.room)+" spell"+(f.room===1?"":"s")+"."}),
+      f.needLands>0?h("div",{class:"acts"},act("Build the land base ("+f.wantLands+" lands)",()=>sheetLands(d,"best"),true)):null,
+      f.left>0&&f.room<=0?h("p",{class:"note",text:"Once the lands are in, the deck is full. The ideas below are swaps for your weaker cards."}):null,
+      id.length?h("p",{class:"note",text:"Colors: "+id.join("")+". Suggestions are the most played cards in those colors that match what your deck is doing."}):null,
+      themes.length?themes.map(block):h("p",{class:"note",text:"I couldn't spot a clear theme yet. Add a few more cards and try again."}),
+      failed?h("p",{class:"warnline",text:netError()}):null,
+      short.length?[h("h3",{text:"Basics the deck is short on"}),short.map(x=>h("div",{class:"combo"},h("b",{text:x.label+": "+x.have+" (aim for about "+x.want+")"}),h("div",{class:"acts"},x.sugg.map(nm=>roleB(nm)||h("span",{class:"tag",text:nm})))))]:null,
+      h("div",{class:"acts"},act("Check every known combo",()=>sheetAllCombos(d)),act("Full deck scan",()=>sheetScan(d))));};
+  draw();
+}
 let comboDB=null, comboSteps=null;
 async function loadCombos(){ if(!comboDB){const r=await fetch("combos.json?2"); if(!r.ok)throw new Error("combos"); comboDB=await r.json();} return comboDB; }
 async function loadSteps(){ if(!comboSteps){try{const r=await fetch("combosteps.json?2"); comboSteps=r.ok?await r.json():{};}catch(e){comboSteps={};}} return comboSteps; }
