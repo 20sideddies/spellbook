@@ -121,6 +121,7 @@ textarea.field{width:100%;min-height:150px;font-size:14px}
 @media (min-width:760px){body{padding-bottom:0}.tabs{position:sticky;top:0;bottom:auto;border-top:0;border-bottom:1px solid var(--line);justify-content:center}.tabs a{flex:0 0 160px}#sheet{align-items:center}#sheet .box{border-radius:18px}#toast{bottom:auto}}
 .grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(138px,1fr))}
 .cell{display:flex;flex-direction:column;gap:6px}
+.combo.cutrow{flex-direction:row;gap:12px;align-items:flex-start}.cutrow .pic{flex:0 0 38%;padding:0;border:0;background:none;cursor:pointer}.cutrow .pic img{display:block;width:100%;aspect-ratio:63/88;border-radius:4.75% / 3.5%}.cuttx{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1}
 .grid.sug{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:8px}
 .lazyrow{display:flex;gap:8px;justify-content:center}.lazypic{width:46%;max-width:190px}.lazypic img{display:block;width:100%;aspect-ratio:63/88;border-radius:4.75% / 3.5%}
 .cell .pic{padding:0;border:0;background:none;cursor:pointer;border-radius:4.75% / 3.5%}
@@ -1141,7 +1142,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 13, 9:45 AM";
+const BUILD="Dec 13, 10:10 AM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
@@ -1816,7 +1817,7 @@ function sheetScan(d){
 }
 function sheetOptimize(d){
   openSheet(h("h2",{text:"Optimize "+d.name}),h("p",{class:"note",text:"Tools that look at your whole deck and suggest improvements. Nothing changes until you approve it."}),
-    h("div",{class:"acts"},act("Finish this deck",()=>sheetFinish(d),true),act("Best staples for my colors",()=>sheetStaples(d),true),act("Full deck scan",()=>sheetScan(d),true),act("Every known combo",()=>sheetAllCombos(d,"all"),true),act("Optimize lands",()=>sheetLands(d,"best")),act("Deck check-up",()=>openSheet(h("h2",{text:"Deck check-up"}),checkup(d).map(t=>h("p",{text:t})))),
+    h("div",{class:"acts"},act("Finish this deck",()=>sheetFinish(d),true),(()=>{const f=finishPlan(d); return f.left<0?act("Cards to cut ("+(-f.left)+" over)",()=>sheetCuts(d),true):null;})(),act("Full deck scan",()=>sheetScan(d),true),act("Every known combo",()=>sheetAllCombos(d,"all"),true),act("Optimize lands",()=>sheetLands(d,"best")),act("Deck check-up",()=>openSheet(h("h2",{text:"Deck check-up"}),checkup(d).map(t=>h("p",{text:t})))),
       act("Combos and win lines",()=>sheetCombos(d)),act("Better versions",()=>sheetUpgrades(d))));
 }
 async function grab(name){ if(!cache.has(name.toLowerCase()))await fetchCards([name]); return cache.get(name.toLowerCase())||null; }
@@ -1844,6 +1845,42 @@ async function sheetTemplate(d,name,query,cols){
       h("div",{class:"acts"},rest.length>n?act("Show more",()=>{n+=8;draw();}):null,act("\u2039 Back to combos",back)));};
   draw();
 }
+const rankCache=new Map();
+async function deckRanks(d){const names=[...new Set(d.cards.filter(e=>e.b==="main"&&!isLand(e.c)).map(e=>e.c.name))].filter(n=>!rankCache.has(n));
+  for(let i=0;i<names.length;i+=75){const j=await sf("/cards/collection",{identifiers:names.slice(i,i+75).map(n=>({name:n.split(" // ")[0]}))}); for(const c of (j.data||[]))rankCache.set(c.name,c.edhrec_rank||0); names.slice(i,i+75).forEach(n=>{if(!rankCache.has(n))rankCache.set(n,0);});}}
+function cutPlan(d){const f=finishPlan(d), main=d.cards.filter(e=>e.b==="main"), spells=main.filter(e=>!isLand(e.c)), themes=deckThemes(d).slice(0,6).map(t=>({t,def:THEMES.find(x=>x.k===t.k)})).filter(x=>x.def);
+  const fmt=f.cmdr?"cmdr":"sixty", safe=new Set(); findCombos(d).full.forEach(x=>x.cards.forEach(n=>safe.add(n.toLowerCase())));
+  if(comboDB){const sc=scanDeck(d), st=deckStats(d), cols=sc.cols.length?sc.cols:COLORS.filter(k=>st.pips[k]); matchCombos(deckNames(d),cols,comboDB).full.forEach(v=>v[0].forEach(i=>safe.add(comboDB.N[i].split(" // ")[0].toLowerCase())));}
+  const out=[]; for(const e of spells){const c=e.c, why=[]; let score=0; const key=c.name.split(" // ")[0].toLowerCase();
+    if(safe.has(key))continue;
+    const fits=themes.filter(x=>(x.def.rx&&x.def.rx.test(c.text||""))||(x.def.ty&&x.def.ty.test(c.type||""))).map(x=>x.t.label.toLowerCase());
+    const roles=ROLES.filter(r=>r.want[fmt]&&r.rx.test(c.text||"")&&(!r.only||r.only(c))).map(r=>r.label.toLowerCase());
+    if(!fits.length&&!roles.length){score+=3; why.push(themes.length?"It doesn't tie into what the deck is built around ("+themes.slice(0,3).map(x=>x.t.label.toLowerCase()).join(", ")+") and isn't ramp, card draw or removal.":"It isn't ramp, card draw or removal.");}
+    else score-=Math.min(4,fits.length*2)+(roles.length?2:0);
+    if(c.mv>=6){score+=2; why.push("It costs "+c.mv+" mana, which is a lot for this deck (average "+(spells.reduce((a,x)=>a+x.c.mv*x.q,0)/Math.max(1,spells.reduce((a,x)=>a+x.q,0))).toFixed(1)+").");} else if(c.mv===5){score+=1;}
+    const rk=rankCache.get(c.name)||0; if(rk>12000){score+=3; why.push("Very few Commander decks play it (popularity rank #"+rk.toLocaleString()+").");} else if(rk>6000){score+=2; why.push("Not many Commander decks play it (popularity rank #"+rk.toLocaleString()+").");} else if(rk>3000)score+=1; else if(rk>0&&rk<600)score-=3;
+    if(why.length)out.push({e,c,score,why,fits,roles}); }
+  out.sort((a,b)=>b.score-a.score||(rankCache.get(b.c.name)||0)-(rankCache.get(a.c.name)||0)||b.c.mv-a.c.mv);
+  const extraLands=Math.max(0,f.lands-f.wantLands-1), basics=main.filter(e=>isLand(e.c)&&/Basic/.test(e.c.type)).sort((a,b)=>b.q-a.q);
+  return {f,list:out,extraLands,basics,safe:safe.size,over:Math.max(0,-f.left)};}
+async function sheetCuts(d){
+  const ed=mine(d); openSheet(h("h2",{text:"Cards to cut"}),h("p",{class:"note",text:"Weighing every card in the deck…"}));
+  let failed=false; try{await deckRanks(d);}catch(e){failed=true;} try{await loadCombos();}catch(e){}
+  let n=0; const draw=()=>{const p=cutPlan(d); if(!n)n=Math.max(6,Math.min(20,p.over)); const list=p.list.slice(0,n);
+    const cut=e=>{e.q--; if(e.q<1)d.cards.splice(d.cards.indexOf(e),1); saveDeck(d); sfx("drop"); toast(e.c.name+" removed."); draw();};
+    openSheet(h("h2",{text:"Cards to cut"}),
+      h("div",{class:"stats"},[[p.f.count,"cards now"],[p.f.size,"deck size"],[p.over,"to cut"]].map(([a,l])=>h("div",{class:"stat"},h("b",{text:a}),h("span",{text:l})))),
+      h("p",{text:p.over?"The deck is "+p.over+" card"+(p.over===1?"":"s")+" over. These are the ones I'd cut first, weakest fit at the top.":"The deck isn't over its size. If you want to make room for something better, these are the weakest fits."}),
+      failed?h("p",{class:"note",text:"I couldn't check how popular each card is, so this goes by fit and cost only."}):null,
+      p.extraLands&&p.basics.length?h("div",{class:"combo"},h("b",{text:"Too many lands: "+p.f.lands+" (about "+p.f.wantLands+" is right)"}),h("span",{text:"Cutting "+p.extraLands+" basic land"+(p.extraLands===1?"":"s")+" is the easiest trim. Your mana stays fine at "+p.f.wantLands+"."}),
+        ed?h("div",{class:"acts"},p.basics.slice(0,3).map(e=>h("button",{class:"btn small",type:"button",text:"Cut 1 "+e.c.name+" ("+e.q+")",onclick:()=>cut(e)}))):null):null,
+      list.length?list.map((x,i)=>h("div",{class:"combo cutrow"},
+        h("button",{class:"pic",type:"button","aria-label":"Details for "+x.c.name,onclick:()=>openViewer(list.map(k=>({c:k.c})),i,"search",null,v=>[act("\u2039 Back to cards to cut",draw)])},cardImg(x.c,false,true)),
+        h("div",{class:"cuttx"},h("b",{text:x.c.name}),x.why.map(t=>h("span",{text:t})),ed?h("button",{class:"btn small",type:"button",text:"Cut it",onclick:()=>cut(x.e)}):null))):h("p",{class:"note",text:"Nothing stands out as a weak fit."}),
+      p.safe?h("p",{class:"note",text:"I left out "+p.safe+" card"+(p.safe===1?"":"s")+" that are part of a complete combo in the deck."}):null,
+      h("div",{class:"acts"},p.list.length>n?act("Show more",()=>{n+=8;draw();}):null,act("\u2039 Back to Finish this deck",()=>sheetFinish(d))));};
+  draw();
+}
 async function sheetStaples(d){
   const ed=mine(d), id=deckIdentity(d), cmdr=finishPlan(d).cmdr, T="Best staples for your colors";
   openSheet(h("h2",{text:T}),h("p",{class:"note",text:"Finding the most played cards in your colors…"}));
@@ -1857,7 +1894,7 @@ async function sheetStaples(d){
       groups.map(g=>{const n=shown[g.k]||6, list=g.cards.filter(c=>{const k=c.name.split(" // ")[0].toLowerCase(); return !(own.has(k)||used.has(k));}); list.slice(0,n).forEach(c=>used.add(c.name.split(" // ")[0].toLowerCase()));
         return [h("h3",{text:g.label}),list.length?sugGrid(list.slice(0,n),onAdd,draw):h("p",{class:"note",text:"You already have all the ones I found."}),
           list.length>n?h("div",{class:"acts"},act("Show more",()=>{shown[g.k]=n+8;draw();})):null];}),
-      h("div",{class:"acts"},act("\u2039 Back to Optimize",()=>sheetOptimize(d))));};
+      h("div",{class:"acts"},act("\u2039 Back to Finish this deck",()=>sheetFinish(d))));};
   draw();
 }
 async function sheetFinish(d){
@@ -1878,14 +1915,17 @@ async function sheetFinish(d){
     openSheet(h("h2",{text:"Finish "+d.name}),
       h("div",{class:"stats"},[[f.count,"cards now"],[Math.max(0,f.left),"to go"],[f.lands+" / "+f.wantLands,"lands"]].map(([n,l])=>h("div",{class:"stat"},h("b",{text:n}),h("span",{text:l})))),
       h("p",{text:f.left<=0?"The deck is at "+f.count+" of "+f.size+" cards. Anything you add now means cutting something.":"You need "+f.left+" more card"+(f.left===1?"":"s")+" to reach "+f.size+": about "+Math.min(f.left,f.needLands)+" land"+(f.needLands===1?"":"s")+" and "+Math.max(0,f.room)+" spell"+(f.room===1?"":"s")+"."}),
-      f.needLands>0?h("div",{class:"acts"},act("Build the land base ("+f.wantLands+" lands)",()=>sheetLands(d,"best"),true)):null,
-      h("div",{class:"acts"},act("Finish unfinished combos",()=>sheetAllCombos(d,"near"),f.needLands<=0)),
+      h("div",{class:"acts"},f.left<0?act("Cards to cut ("+(-f.left)+" over)",()=>sheetCuts(d),true):null,
+        f.needLands>0?act("Build the land base ("+f.wantLands+" lands)",()=>sheetLands(d,"best"),true):null,
+        act("Best staples for my colors",()=>sheetStaples(d),f.left>0),act("Best cards to complete combos",()=>sheetAllCombos(d,"near"),f.left>0),
+        f.left>=0?act("Cards to cut",()=>sheetCuts(d)):null),
+      themes.length?h("p",{class:"sect",text:"Cards that fit what your deck is doing"}):null,
       f.left>0&&f.room<=0?h("p",{class:"note",text:"Once the lands are in, the deck is full. The ideas below are swaps for your weaker cards."}):null,
       id.length?h("p",{class:"note",text:"Colors: "+id.join("")+". Suggestions are the most played cards in those colors that match what your deck is doing."}):null,
       themes.length?themes.map(block):h("p",{class:"note",text:"I couldn't spot a clear theme yet. Add a few more cards and try again."}),
       failed?h("p",{class:"warnline",text:netError()}):null,
       short.length?[h("h3",{text:"Basics the deck is short on"}),short.map(x=>{const cs=x.sugg.filter(nm=>!own.has(nm.toLowerCase())).map(nm=>cache.get(nm.toLowerCase())).filter(Boolean); return [h("p",{text:x.label+": "+x.have+" in the deck, aim for about "+x.want+"."}),cs.length?sugGrid(cs,onAdd,draw):h("div",{class:"acts"},x.sugg.map(nm=>roleB(nm)||h("span",{class:"tag",text:nm})))];})]:null,
-      h("div",{class:"acts"},act("Best staples for my colors",()=>sheetStaples(d)),act("Check every known combo",()=>sheetAllCombos(d,"all")),act("Full deck scan",()=>sheetScan(d))));};
+      h("div",{class:"acts"},act("Check every known combo",()=>sheetAllCombos(d,"all")),act("Full deck scan",()=>sheetScan(d))));};
   draw();
 }
 let comboDB=null;
