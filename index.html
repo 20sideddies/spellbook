@@ -517,6 +517,9 @@ body:not(.at-home):not(.at-life)::before{content:"";position:fixed;inset:0;z-ind
 .crow{display:flex;align-items:center;gap:10px;text-align:left;width:100%}.cthumb{flex:0 0 44px;width:44px}.cthumb img,.cthumb .rc{width:44px;height:auto;aspect-ratio:63/88;border-radius:4px;display:block}.cinfo{flex:1;display:flex;flex-direction:column;min-width:0;text-align:left}.crow .tag{flex:0 0 auto}.bar .next{white-space:nowrap}.cinfo small{color:var(--muted)}
 .trow{display:block;width:100%;padding:8px 10px;margin:6px 0;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:inherit;cursor:pointer}.trow.on{border-color:var(--accent)}
 .atkb{border-color:#e07a5c;color:#ffb39e}
+.backb{position:absolute;left:10px;top:var(--topgap);z-index:5;width:42px;height:42px;border-radius:50%;border:1px solid rgba(246,220,154,.35);background:rgba(14,11,22,.5);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);color:#f6dc9a;font:700 26px/1 var(--body);padding:0 2px 4px 0;cursor:pointer}
+.ts .backb~.hudchip{left:60px}
+.backb.resetb{top:calc(var(--topgap) + 50px);width:38px;height:38px;font-size:19px;padding:0 0 2px;left:12px}
 .oppzone .oppside>.row:first-child{margin-top:44px;flex-wrap:wrap;padding:0 52px}
 .oppzone{display:flex;flex-direction:column;gap:8px;padding-bottom:8px;border-bottom:1px solid var(--line)}
 .oppside{--w:clamp(40px,11vw,70px);display:flex;flex-direction:column;gap:6px;font-size:14px}
@@ -1080,7 +1083,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 13, 3:25 AM";
+const BUILD="Dec 13, 3:35 AM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
@@ -2066,6 +2069,8 @@ function viewPlay(){
   const bfc=x=>{let t=0; const el=pc(x,()=>{ if(t){clearTimeout(t);t=0;openViewer([x],0,"bf");} else t=setTimeout(()=>{t=0;toggleTap(x);},240); }); if(g.opp&&isCre(x))el.append(h("span",{class:"ptb"+(x.dmg?" hurt":""),text:ptText(x)})); return el;};
   const vw=Math.min(window.innerWidth||375,860), cw=Math.round(Math.max(70,Math.min(118,vw*0.22))), n=g.hand.length, step=n>1?Math.min(cw*0.7,(vw-28-cw)/(n-1)):0;
   return [h("div",{class:"ts"},
+    h("button",{class:"backb",type:"button","aria-label":"Back to the main menu",text:"‹",onclick:()=>{sfx("click");location.hash="";}}),
+    h("button",{class:"backb resetb",type:"button","aria-label":"Restart this game",text:"↺",onclick:()=>{sfx("click");openSheet(h("h2",{text:"Start this game over?"}),h("p",{text:"You'll shuffle up "+g.deckName+" and draw a new opening hand."+(g.opp?" The battle against the AI starts over too.":"")}),h("div",{class:"acts"},act("Start over",()=>{const d=decks.get(g.deckId), vs=g.vs; if(d){startGame(d); game.vs=vs; saveGame(); closeSheet();} else{closeSheet();toast("That deck is no longer here.");}},true),act("Keep playing",()=>closeSheet())));}}),
     h("div",{class:"hudchip","aria-label":"Turn "+g.turn+", "+manaSources(g).length+" mana ready"},h("b",{text:"Turn "+g.turn}),h("span",{text:manaSources(g).length+" mana"})),
     h("button",{class:"gear",type:"button","aria-label":"Menu and settings",onclick:sheetMore},icon(GEAR)),
     h("div",{class:"ts-body"},
