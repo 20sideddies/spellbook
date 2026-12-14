@@ -81,6 +81,7 @@ main{max-width:860px;margin:0 auto;padding:16px}
 .curve{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;align-items:end;height:96px}
 .curve button{appearance:none;-webkit-appearance:none;background:none;border:0;padding:0;font:inherit;cursor:pointer;min-width:0}
 .curve div,.curve button{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.curve.types{gap:4px}.curve.types span:last-child{font-size:10.5px;white-space:nowrap}.curve.types i{background:var(--accent2,#8f7bd6)}
 .curve i{display:block;width:100%;background:var(--accent);border-radius:5px 5px 0 0;min-height:2px}
 .line{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--line)}
 .line .q{display:flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums}
@@ -1162,7 +1163,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 13, 9:35 PM";
+const BUILD="Dec 13, 9:55 PM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
@@ -1742,7 +1743,7 @@ function viewDeck(){
     h("div",{class:"panel stack"},
       h("div",{class:"stats"},[[s.total,"cards"],[s.lands,"lands"],[s.avg.toFixed(2),"avg mana value"],[s.side,"sideboard"],[val?money(val):"—","est. value"]].map(([n,l])=>h("div",{class:"stat"},h("b",{text:n}),h("span",{text:l})))),
       s.warn.map(w=>h("p",{class:"warnline",text:w})),
-      h("div",null,h("p",{class:"note",text:"Mana curve (spells by mana value)"}),h("div",{class:"curve"},s.curve.map((n,i)=>h("button",{type:"button","aria-label":n+" card"+(n===1?"":"s")+" at mana value "+(i===6?"6 or more":i)+". Show them",onclick:()=>sheetCurve(d,i)},h("span",{text:n}),h("i",{style:"height:"+Math.round(n/max*60)+"px"}),h("span",{text:i===6?"6+":i})))),h("p",{class:"note",text:"Tap a bar to see those cards."})),
+      h("div",null,h("p",{class:"note",text:"Mana curve (spells by mana value)"}),h("div",{class:"curve"},s.curve.map((n,i)=>h("button",{type:"button","aria-label":n+" card"+(n===1?"":"s")+" at mana value "+(i===6?"6 or more":i)+". Show them",onclick:()=>sheetCurve(d,i)},h("span",{text:n}),h("i",{style:"height:"+Math.round(n/max*60)+"px"}),h("span",{text:i===6?"6+":i})))),typeChart(d)),
       h("div",{class:"row note"},"Color symbols in costs:",COLORS.filter(k=>s.pips[k]).map(k=>h("span",null,h("span",{class:"pip "+k,text:k})," "+s.pips[k])),COLORS.some(k=>s.pips[k])?null:"none")),
     ...deckCards(d,ed,groups)];
 }
@@ -1950,6 +1951,28 @@ async function sheetCheaper(d,e,back){
       list.length?sugGrid(list.slice(0,n),ed?(still?swap:k=>{addCard(d,k,"main");sfx("draw");softRender();toast(k.name+" added.");}):null,still?draw:back,still?"Swap it in":"Add"):(!failed?h("p",{class:"note",text:"I couldn't find a cheaper card that does the same job."}):null),
       h("div",{class:"acts"},list.length>n?act("Show more",()=>{n+=8;draw();}):null,act("\u2039 Back",back)));};
   draw();
+}
+const TYPEBARS=[["Creatures","Creat."],["Instants","Inst."],["Sorceries","Sorc."],["Artifacts","Artif."],["Enchantments","Ench."],["Planeswalkers","Walkers"],["Lands","Lands"],["Battles","Battles"],["Other","Other"]];
+function typeCounts(d){const m={}; d.cards.forEach(e=>{const g=groupOf(e); m[g]=(m[g]||0)+e.q;}); return TYPEBARS.filter(([g],i)=>i<7||m[g]).map(([g,short])=>({g,short,n:m[g]||0}));}
+function typeChart(d){const bars=typeCounts(d), max=Math.max(1,...bars.map(b=>b.n));
+  return h("div",{style:"margin-top:14px"},h("p",{class:"note",text:"Card types"}),
+    h("div",{class:"curve types",style:"grid-template-columns:repeat("+bars.length+",1fr)"},bars.map(b=>h("button",{type:"button","aria-label":b.n+" "+b.g.toLowerCase()+". Show them",onclick:()=>sheetType(d,b.g)},h("span",{text:b.n}),h("i",{style:"height:"+Math.round(b.n/max*60)+"px"}),h("span",{text:b.short})))),
+    h("p",{class:"note",text:"Tap any bar, in either chart, to see those cards."}));}
+function sheetType(d,g,more){
+  const ed=mine(d), low=g.toLowerCase(), bars=typeCounts(d), list=d.cards.filter(e=>groupOf(e)===g).sort((a,b)=>a.c.mv-b.c.mv||a.c.name.localeCompare(b.c.name)), n=list.reduce((a,e)=>a+e.q,0), again=()=>sheetType(d,g,more);
+  const chg=(e,by)=>{e.q+=by; if(e.q<1)d.cards.splice(d.cards.indexOf(e),1); else e.q=Math.min(99,e.q); saveDeck(d); sfx(by>0?"draw":"drop"); softRender(); again();};
+  const key="type|"+g+"|"+deckIdentity(d).join("")+finishPlan(d).cmdr, word=TYPEWORD[g];
+  const find=async b=>{b.disabled=true; const id=deckIdentity(d), cmdr=finishPlan(d).cmdr; try{ if(!themeCache.has(key)){const j=await sf("/cards/search?order=edhrec&q="+encodeURIComponent((id.length?"id<="+id.join(""):"id=c")+(cmdr?" f:commander":"")+" t:"+word+(g==="Lands"?" -t:basic":" -t:land"))); const cs=(j.data||[]).slice(0,120).map(fromScryfall).filter(Boolean); cs.forEach(remember); themeCache.set(key,cs);} sheetType(d,g,8);}catch(e){toast(netError()); b.disabled=false;}};
+  const pool=more?(themeCache.get(key)||[]).filter(c=>!deckNames(d).has(c.name.split(" // ")[0].toLowerCase())):[];
+  openSheet(h("h2",{text:g+" ("+n+")"}),
+    h("div",{class:"mvtabs",role:"group","aria-label":"Card type"},bars.map(b=>h("button",{class:"btn small"+(b.g===g?" on":""),type:"button","aria-pressed":String(b.g===g),"aria-label":b.g+", "+b.n+" cards",text:b.short+" ("+b.n+")",onclick:()=>sheetType(d,b.g)}))),
+    h("p",{class:"note",text:n?"Cheapest first. Tap a card to see it large.":"No "+low+" in the deck yet."}),
+    list.length?h("div",{class:"grid sug"},list.map((e,i)=>h("div",{class:"cell"},
+      h("button",{class:"pic",type:"button","aria-label":"Details for "+e.c.name,onclick:()=>openViewer(list,i,"search",null,x=>[isLand(x.c)?null:act("Find similar cards",()=>sheetSimilar(d,x,again),true),act("\u2039 Back to "+low,again)])},cardImg(e.c,false,true)),
+      ed?h("div",{class:"mvq"},h("button",{class:"btn small",type:"button","aria-label":(e.q>1?"Remove one ":"Remove ")+e.c.name,text:"\u2212",onclick:()=>chg(e,-1)}),h("b",{text:e.q}),h("button",{class:"btn small",type:"button","aria-label":"Add one "+e.c.name,text:"+",onclick:()=>chg(e,1)})):h("p",{class:"note",style:"text-align:center",text:"\u00d7 "+e.q})))):null,
+    ed&&word?[h("h3",{text:"Add more "+low}),
+      more?(pool.length?[h("p",{class:"note",text:"The most played "+low+" in your colors that aren't in the deck."}),sugGrid(pool.slice(0,more),c=>{addCard(d,c,"main");sfx("draw");softRender();toast(c.name+" added.");},again),pool.length>more?h("div",{class:"acts"},act("Show more",()=>sheetType(d,g,more+8))):null]:h("p",{class:"note",text:"Nothing more found."}))
+        :h("div",{class:"acts"},h("button",{class:"btn",type:"button",text:"Suggest "+low+" for my colors",onclick:e=>find(e.target)}),g==="Lands"?act("Optimize lands",()=>sheetLands(d,"best")):act("Search for "+low,()=>sheetGroup(d,g)))]:null);
 }
 function sheetCurve(d,mv,more){
   const ed=mine(d), s=deckStats(d), lab=i=>i===6?"6+":String(i), at=e=>e.b!=="side"&&!isLand(e.c)&&Math.min(6,Math.round(e.c.mv))===mv;
