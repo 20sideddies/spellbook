@@ -749,7 +749,7 @@ function newGame(d){
 function findCard(g,id){for(const z of ZONES){const ix=g[z].findIndex(x=>x.i===id); if(ix>=0)return {z,ix,x:g[z][ix]};} return null;}
 function moveCard(g,id,to,where){
   const f=findCard(g,id); if(!f)return false; const x=f.x; g[f.z].splice(f.ix,1);
-  if(f.z==="bf"){x.t=false;x.k=0;}
+  if(f.z==="bf"){x.t=false;x.k=0; if(to==="gy"&&!g.ai&&isCre(x)&&triggersOf(x.c).some(t=>t.ev==="dies"))(g.died=g.died||[]).push({c:x.c});}
   if(x.tok&&to!=="bf"){glog(g,x.c.name+" token left the battlefield and is gone.");return true;}
   if(to==="lib"&&where==="bottom")g.lib.unshift(x); else g[to].push(x);
   glog(g,x.c.name+": "+ZNAME[f.z]+" to "+(to==="lib"?(where==="bottom"?"bottom of library":"top of library"):ZNAME[to])+".");
@@ -1175,7 +1175,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 14, 1:50 AM";
+const BUILD="Dec 14, 3:00 AM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
@@ -2227,10 +2227,14 @@ const isCre=x=>/Creature/.test(String(x.c.type).split(" // ")[0]);
 /* ---- equipment, auras and activated abilities ---- */
 const AKW=["Flying","Reach","First strike","Double strike","Deathtouch","Trample","Lifelink","Vigilance","Haste","Menace","Hexproof","Indestructible","Defender"];
 function attBonus(c){const t=(c.text||"").replace(/\([^)]*\)/g,""); let p=0,q=0; const kws=[];
+  const host=/(?:equipped|enchanted) creature[^.\n]*/gi, all=(t.match(host)||[]).join(". "), noAtk=/can't attack/i.test(all), noBlk=/can't block\b|can't attack or block/i.test(all), unb=/can't be blocked(?! by| except)/i.test(all);
   for(const m of t.matchAll(/(?:equipped|enchanted) creature (?:gets ([+-]\d+)\/([+-]\d+))?(?:,? ?and )?(?:(?:has|gains) ([^.\n]+))?/gi)){ if(m[1]){p+=Number(m[1]);q+=Number(m[2]);} if(m[3])for(const k of AKW)if(new RegExp("\\b"+k+"\\b","i").test(m[3])&&!kws.includes(k))kws.push(k); }
-  return {p,q,kws};}
+  return {p,q,kws,noAtk,noBlk,unb};}
 function ownerOf(x){return [game,game&&game.opp].find(s=>s&&s.bf.includes(x))||null;}
-function attsOf(x){const s=ownerOf(x); return s?s.bf.filter(y=>y.at===x.i&&y!==x):[];}
+function attsOf(x){const s=ownerOf(x); if(!s)return []; const other=s===game?game.opp:game; /* an aura can sit on a creature across the table */
+  return s.bf.filter(y=>y.at===x.i&&y!==x&&!y.ato).concat(other?other.bf.filter(y=>y.at===x.i&&y.ato):[]);}
+const unblockable=x=>/(^|\n)[^\n]*can't be blocked(?! by| except)[^\n]*/i.test((x.c.text||"").replace(/\([^)]*\)/g,"").replace(/(equipped|enchanted) creature[^.\n]*/gi,""))||attsOf(x).some(a=>attBonus(a.c).unb);
+const canBlockAt=b=>!attsOf(b).some(a=>attBonus(a.c).noBlk);
 const kwx=(x,k)=>kw(x.c,k)||attsOf(x).some(a=>attBonus(a.c).kws.includes(k));
 /* ---- searching the library (fetch lands, tutors, ramp) and simple automatic effects ---- */
 const NUMW={a:1,an:1,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,x:1};
@@ -2268,9 +2272,84 @@ function autoFx(g,src,text){ /* the easy automatic bits of a card: drawing and l
   if((m=/you gain (\d+) life/i.exec(t))){g.life+=Number(m[1]); out.push("gained "+m[1]+" life");}
   if((m=/you lose (\d+) life/i.exec(t))){g.life-=Number(m[1]); out.push("lost "+m[1]+" life");}
   return out.join(", ");}
+/* ---- effects engine: tokens, triggers, counters, and resolving a card's text step by step ---- */
+const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+function tokenFx(text){const out=[], t=(text||"").replace(/\([^)]*\)/g,"");
+  for(const m of t.matchAll(/creates? (a|an|one|two|three|four|five|six|seven|\d+) (tapped )?(?:(\d+)\/(\d+) )?([^.,]*?) tokens?(?: with ([^.]*?))?(?=\.|,| and | that|$)/gi)){
+    const n=NUMW[m[1].toLowerCase()]||Number(m[1])||1, desc=m[5], nameW=desc.split(/\s+/).filter(w=>/^[A-Z]/.test(w)&&!/^(White|Blue|Black|Red|Green|Colorless)$/i.test(w)), name=nameW.join(" ")||"Token";
+    const creature=/creature/i.test(desc)||m[3]!=null, kws=AKW.filter(k=>new RegExp("\\b"+k+"\\b","i").test(m[6]||""));
+    const BUILT={Treasure:"{T}, Sacrifice this artifact: Add one mana of any color.",Food:"{2}, {T}, Sacrifice this artifact: You gain 3 life.",Clue:"{2}, Sacrifice this artifact: Draw a card.",Blood:"{1}, {T}, Discard a card, Sacrifice this artifact: Draw a card.",Map:"{1}, {T}, Sacrifice this artifact: Target creature you control explores."};
+    out.push({n,tapped:!!m[2],name,pt:m[3]!=null?m[3]+"/"+m[4]:"",type:"Token "+(creature?"Creature":/enchantment/i.test(desc)?"Enchantment":"Artifact")+(name!=="Token"?" — "+name:""),text:BUILT[name]||kws.join(", ")});}
+  return out;}
+function makeTokens(g,list){const made=[]; for(const k of list){for(let i=0;i<k.n;i++)g.bf.push({i:g.n++,t:k.tapped,k:0,tok:true,et:g.turn,c:{name:k.name,mana_cost:"",mv:0,type:k.type,text:k.text,pt:k.pt,loyalty:"",colors:[],img:""}}); made.push(k.n+" "+(k.pt?k.pt+" ":"")+k.name+" token"+(k.n===1?"":"s"));} return made.join(" and ");}
+function autoPart(g,src,text,skipGain){ /* everything in a card's text that needs no choice from you */
+  const t=(text||"").replace(/\([^)]*\)/g,""), out=[]; let m;
+  const a=autoFx(g,src,skipGain?t.replace(/you gain \d+ life/ig,""):t); if(a)out.push(a);
+  const tk=tokenFx(t); if(tk.length)out.push("made "+makeTokens(g,tk));
+  if(g.opp&&!g.over){ if((m=/each opponent loses (\d+) life/i.exec(t))){g.opp.life-=Number(m[1]); out.push("the AI lost "+m[1]+" life");}
+    if((m=/target opponent loses (\d+) life/i.exec(t))){g.opp.life-=Number(m[1]); out.push("the AI lost "+m[1]+" life");} }
+  if((m=/(?:^|[ ,.])(?:you )?mill (a|two|three|four|five|six|seven|\d+) cards?/i.exec(t))&&!/target (player|opponent) mills/i.test(t)){const n=NUMW[m[1].toLowerCase()]||Number(m[1])||1; let k=0; while(k<n&&g.lib.length){g.gy.push(g.lib.pop());k++;} out.push("milled "+k);}
+  if(src&&g.bf.includes(src)){ const nm=reEsc(src.c.name.split(" // ")[0]), self="(?:this creature|this artifact|this enchantment|this permanent|it|itself|"+nm+"|"+reEsc(src.c.name.split(",")[0])+")";
+    if(!isCre(src)&&(m=new RegExp("put (a|an|two|three|four|\\d+) (?!\\+1)\\w+ counters? on "+self,"i").exec(t))){const n=NUMW[m[1].toLowerCase()]||Number(m[1])||1; src.k=(src.k||0)+n; out.push("put "+n+" counter"+(n===1?"":"s")+" on "+src.c.name+" ("+src.k+" now)");}
+    if((m=new RegExp("put (a|an|two|three|four|\\d+) \\+1\\/\\+1 counters? on "+self,"i").exec(t))){const n=NUMW[m[1].toLowerCase()]||Number(m[1])||1; src.k=(src.k||0)+n; out.push("put "+n+" +1/+1 counter"+(n===1?"":"s")+" on "+src.c.name);}
+    if((m=new RegExp(self+" gets ([+-]\\d+)\\/([+-]\\d+) until end of turn","i").exec(t))){const pu=src.pu||[0,0]; src.pu=[pu[0]+Number(m[1]),pu[1]+Number(m[2])]; out.push(src.c.name+" gets "+m[1]+"/"+m[2]);} }
+  return out.join(", ");}
+function resolveText(g,src,text,o,done){ /* runs a card's text: automatic parts first, then any choices (targets, searches) one screen at a time */
+  o=o||{}; const t=(text||"").replace(/\([^)]*\)/g,"").trim(), notes=[]; let fx=null; try{fx=spellFx({name:src.c.name,text:t,type:"Instant"});}catch(e){}
+  const a=autoPart(g,src,t,!!(fx&&fx.gain)); if(a)notes.push(a);
+  const sf=searchFx(t), tgt=fx&&!fx.each&&g.opp&&!g.over, cm=/put (a|an|two|three|four|\d+) \+1\/\+1 counters? on (?:up to one )?(?:another )?target creature/i.exec(t);
+  if(fx&&fx.each&&g.opp&&!g.over){g.opp.life-=fx.n; if(fx.gain)g.life+=fx.gain; notes.push(fx.n+" damage to the AI");}
+  const finish=()=>{const dead=sweep(g), msg=notes.length?src.c.name+": "+notes.join(", ")+"."+(dead.length?" Died: "+dead.join(", ")+".":""):""; if(msg)glog(g,msg); checkOver(g); after(); render(); if(done)done(msg);};
+  if(o.auto){ if(tgt||sf||cm)notes.push("do this part by hand: "+t.replace(/\.$/,"")); else if(!notes.length&&t&&o.tell)notes.push("do this by hand: "+t.replace(/\.$/,"")); finish(); return; }
+  const s3=()=>{ if(sf)sheetSearch(g,src,sf,finish); else{ if(!notes.length&&t&&o.tell)notes.push("do this by hand: "+t.replace(/\.$/,"")); finish(); } };
+  const s2=()=>{ if(!cm){s3();return;} const mine=g.bf.filter(isCre), n=NUMW[cm[1].toLowerCase()]||Number(cm[1])||1; if(!mine.length){s3();return;}
+    openSheet(h("h2",{text:src.c.name+": counters on which creature?"}),mine.map(y=>h("button",{class:"trow",type:"button",onclick:()=>{y.k=(y.k||0)+n; notes.push("put "+n+" +1/+1 counter"+(n===1?"":"s")+" on "+y.c.name); $("#sheet").classList.remove("open"); s3();}},cardRow(y,h("span",{class:"tag",text:"Choose"})))),h("div",{class:"acts"},act("Skip this",()=>{$("#sheet").classList.remove("open");s3();}))); };
+  if(tgt)pickTarget(g,src,fx,tg=>{sfx(fx.k==="pump"?"play":"burn"); notes.push(applyFx(g,g,fx,tg)); s2();}); else s2();
+}
+function triggersOf(c){const out=[], nm=reEsc(c.name.split(" // ")[0]), short=reEsc(c.name.split(/[, ]/)[0]), pre=reEsc(c.name.split(",")[0]), self="(?:this creature|this artifact|this enchantment|this permanent|this land|this Equipment|"+nm+"|"+pre+"|"+short+")", host="(?:equipped creature|enchanted creature)";
+  const R=[["etb",new RegExp("^When(?:ever)? "+self+" enters(?: the battlefield)?(?: under your control)?, (.+)$","i")],["attack",new RegExp("^Whenever "+self+" attacks(?: a player)?(?: or blocks)?, (.+)$","i")],["hostattack",new RegExp("^Whenever "+host+" attacks, (.+)$","i")],
+    ["hit",new RegExp("^Whenever "+self+" deals combat damage to (?:a player|an opponent|a player or planeswalker|a player or battle), (.+)$","i")],["hosthit",new RegExp("^Whenever "+host+" deals combat damage(?: to (?:a player|an opponent|a player or planeswalker))?, (.+)$","i")],
+    ["dies",new RegExp("^When(?:ever)? "+self+" dies, (.+)$","i")],["upkeep",/^At the beginning of your upkeep, (.+)$/i],["end",/^At the beginning of (?:your|each) end step, (.+)$/i]];
+  for(const raw of (c.text||"").split(" // ")[0].split("\n")){const line=raw.replace(/\([^)]*\)/g,"").trim(); for(const [ev,re] of R){const m=re.exec(line); if(m){out.push({ev,text:m[1].replace(/^you may /i,"")});break;}} }
+  return out;}
+function trigList(g,ev,cards){const q=[]; for(const x of cards){ for(const t of triggersOf(x.c))if(t.ev===ev)q.push({src:x,text:t.text}); if(ev==="attack"||ev==="hit")for(const a of attsOf(x))for(const t of triggersOf(a.c))if(t.ev==="host"+ev)q.push({src:a,text:t.text}); } return q;}
+function runQueue(g,q,o,done){const msgs=[]; const step=()=>{const it=q.shift(); if(!it){ if(done)done(msgs); return; } resolveText(g,it.src,it.text,Object.assign({tell:true},o||{}),m=>{ if(m)msgs.push(m); step(); }); }; step();}
+function fireAuto(g,ev,cards){ /* triggers that happen without stopping the game; returns the lines to show */
+  const q=trigList(g,ev,cards), msgs=[]; for(const it of q){ resolveText(g,it.src,it.text,{auto:true,tell:true},m=>{ if(m)msgs.push(m); }); } return msgs;}
+/* ---- answering the AI's spells ---- */
+function counterFits(c,target){const t=(c.text||"").replace(/\([^)]*\)/g,""), m=/counter target ((?:non)?creature |instant or sorcery |instant |sorcery |artifact or enchantment |noncreature )?spell/i.exec(t); if(!m||!isSpellCard(c))return false;
+  const k=(m[1]||"").trim().toLowerCase(), ty=(target.type||"").split(" // ")[0]; if(!k)return true; if(k==="creature")return /Creature/.test(ty); if(k==="noncreature")return !/Creature/.test(ty); if(k==="instant or sorcery")return /Instant|Sorcery/.test(ty); if(k==="instant")return /Instant/.test(ty); if(k==="sorcery")return /Sorcery/.test(ty); if(k==="artifact or enchantment")return /Artifact|Enchantment/.test(ty); return true;}
+function aiNext(g){const o=g.opp; for(const x of o.hand.filter(y=>!isLand(y.c)).sort((a,b)=>(b.c.mv||0)-(a.c.mv||0))){const r=checkPlay(o,x,"hand"); if(!r.ok||r.land)continue;
+    if(isSpellCard(x.c)){const fx=spellFx(x.c); if(!fx)continue; if(fx.each)return {x,r,fx}; const tg=aiTarget(g,fx); if(!tg)continue; return {x,r,fx,tg};} return {x,r}; } return null;}
+function aiResolve(g,n,did){const o=g.opp, x=n.x; if(n.fx){ if(n.fx.each){commitPlay(o,x,"hand",n.r); g.life-=n.fx.n; if(n.fx.gain)o.life+=n.fx.gain; did.push("Cast "+x.c.name+": "+n.fx.n+" damage to you.");} else{commitPlay(o,x,"hand",n.r); did.push("Cast "+x.c.name+": "+applyFx(g,o,n.fx,n.tg)+".");} }
+  else{commitPlay(o,x,"hand",n.r); did.push("Cast "+x.c.name+(isCre(x)?" ("+ptText(x)+")":"")+".");}
+  const dead=sweep(g); if(dead.length)did.push("Died: "+dead.join(", ")+"."); checkOver(g);}
+function aiMain(g){ /* the AI casts its spells one at a time; it pauses whenever you could counter one */
+  const o=g.opp, st=g.ait; if(!st)return; const did=st.did;
+  while(st.guard++<14&&!g.over){const n=aiNext(g); if(!n)break;
+    const ctr=st.skip.includes(n.x.i)?[]:g.hand.filter(c=>counterFits(c.c,n.x.c)&&checkPlay(g,c,"hand").ok);
+    if(ctr.length){st.guard--; g.rsp={id:n.x.i}; saveGame(); render(); sheetRespond(g); return;}
+    aiResolve(g,n,did); }
+  g.rsp=null; g.ait=null;
+  if(g.over){g.cmb=null; finishAi(g,did); return;}
+  const atk=o.bf.filter(x=>canAttack(o,x)), blockers=g.bf.filter(x=>isCre(x)&&!x.t&&canBlockAt(x)), total=atk.reduce((n,a)=>n+ptOf(a)[0],0);
+  const maxBT=Math.max(0,...blockers.map(b=>ptOf(b)[1])), maxBP=Math.max(0,...blockers.map(b=>ptOf(b)[0]));
+  const go=total>=g.life||!blockers.length?atk:atk.filter(a=>!blockers.some(b=>canBlock(a,b))||(ptOf(a)[0]>=maxBT&&ptOf(a)[1]>maxBP)||atk.length>=blockers.length+2);
+  if(!go.length){finishAi(g,did);return;}
+  g.cmb={atk:go.map(a=>a.i),blk:{},did}; sfx("burn");
+  if(!blockers.some(b=>go.some(a=>canBlock(a,b)))){resolveAiAttack(g);return;}
+  saveGame(); render(); sheetBlocks(g);
+}
+function sheetRespond(g){const o=g.opp, st=g.ait, x=g.rsp&&o.hand.find(y=>y.i===g.rsp.id); if(!st||!x){g.rsp=null; if(st)aiMain(g); return;}
+  const ctr=g.hand.filter(c=>counterFits(c.c,x.c)&&checkPlay(g,c,"hand").ok), go=()=>{$("#sheet").classList.remove("open"); aiMain(g);};
+  sfx("pick"); openSheet(h("h2",{text:"The AI is casting "+x.c.name}),cardRow(x),h("p",{class:"note",text:(x.c.text||"").split("\n")[0]}),
+    h("p",{text:ctr.length?"You can answer it before it happens.":"You have no answer you can pay for right now."}),
+    ctr.map(c=>h("button",{class:"btn primary wide",type:"button",text:"Counter it with "+c.c.name,onclick:()=>{const r=checkPlay(g,c,"hand"); if(!r.ok){toast("You can't pay for "+c.c.name+" any more.");return;} commitPlay(g,c,"hand",r); const ra=checkPlay(o,x,"hand"); if(ra.ok)commitPlay(o,x,"hand",ra); if(o.bf.includes(x)||o.hand.includes(x))moveCard(o,x.i,"gy");
+        const a=autoPart(g,c,(c.c.text||"").replace(/counter target[^.]*\./i,"")); st.did.push("Cast "+x.c.name+", but you countered it with "+c.c.name+"."+(a?" You also "+a+".":"")); sfx("burn"); g.rsp=null; go();}})),
+    h("div",{class:"acts"},act("Let it happen",()=>{st.skip.push(x.i); g.rsp=null; go();},!ctr.length)));}
 function fixAtt(g){ /* attachments follow the rules when their creature leaves: equipment stays behind, auras go to the graveyard */
   for(const s of [g,g&&g.opp]){ if(!s)continue; for(const z of ZONES)for(const y of s[z].slice()){ if(y.at==null)continue;
-    if(z!=="bf"){delete y.at;continue;} if(s.bf.some(hh=>hh.i===y.at&&isCre(hh)))continue;
+    if(z!=="bf"){delete y.at;delete y.ato;continue;} const hs=y.ato?(s===g?g.opp:g):s; if(hs&&hs.bf.some(hh=>hh.i===y.at&&isCre(hh)))continue; delete y.ato;
     if(/Aura/.test(y.c.type)){delete y.at; moveCard(s,y.i,"gy"); glog(g,y.c.name+" went to the graveyard with its creature.");} else delete y.at; } } }
 function abilitiesOf(c){const out=[], t=(c.text||"").split(" // ")[0].replace(/\([^)]*\)/g,"");
   for(const raw of t.split("\n")){const line=raw.trim(); let m;
@@ -2287,11 +2366,14 @@ function payAbility(g,x,ab,go){ /* checks and pays the mana and tap for an abili
   sfx("error"); openSheet(h("h2",{text:"You can't pay for that yet"}),h("p",{text:ab.label.split(":")[0]+" needs "+need+" mana, and your untapped lands can make "+(r.have==null?"some, but not in the right colors":r.have)+"."}),
     h("div",{class:"acts"},act("Do it anyway",()=>{$("#sheet").classList.remove("open");pay(null);}),act("Never mind",()=>closeSheet())));}
 function attachTo(g,x,free){ /* choose one of your creatures for an equipment or aura */
-  const mine=g.bf.filter(y=>isCre(y)&&y!==x), ab=abilitiesOf(x.c).find(a=>a.equip), b=attBonus(x.c), gives=[(b.p||b.q)?(b.p>=0?"+":"")+b.p+"/"+(b.q>=0?"+":"")+b.q:null,...b.kws.map(k=>k.toLowerCase())].filter(Boolean).join(", ");
-  if(!mine.length){sfx("error");toast("You have no creature to put "+x.c.name+" on yet.");return;}
-  const put=y=>{$("#sheet").classList.remove("open"); const fin=()=>{x.at=y.i; sfx("play"); const msg=x.c.name+" is now on "+y.c.name+(gives?" ("+gives+")":"")+"."; glog(g,msg); after(); render(); toast(msg);}; if(ab&&!free)payAbility(g,x,ab,fin); else fin();};
-  sfx("pick"); openSheet(h("h2",{text:(ab&&!free?ab.label+": ":"")+"Put "+x.c.name+" on which creature?"}),gives?h("p",{class:"note",text:"It gives "+gives+"."}):h("p",{class:"note",text:"Spellbook attaches it. Apply its other effects yourself."}),
-    mine.map(y=>h("button",{class:"trow",type:"button","aria-label":"Put it on "+y.c.name,onclick:()=>put(y)},cardRow(y,h("span",{class:"tag",text:x.at===y.i?"On it now":"Choose"})))),
+  const mine=g.bf.filter(y=>isCre(y)&&y!==x), foes=/Aura/.test(x.c.type)&&g.opp?g.opp.bf.filter(isCre):[], ab=abilitiesOf(x.c).find(a=>a.equip), b=attBonus(x.c), gives=[(b.p||b.q)?(b.p>=0?"+":"")+b.p+"/"+(b.q>=0?"+":"")+b.q:null,...b.kws.map(k=>k.toLowerCase())].filter(Boolean).join(", ");
+  if(!mine.length&&!foes.length){sfx("error");toast("There is no creature to put "+x.c.name+" on yet.");return;}
+  const bad=[b.noAtk&&b.noBlk?"can't attack or block":b.noAtk?"can't attack":b.noBlk?"can't block":null,b.unb?"can't be blocked":null].filter(Boolean).join(", ");
+  const put=(y,foe)=>{$("#sheet").classList.remove("open"); const fin=()=>{x.at=y.i; if(foe)x.ato=true; else delete x.ato; sfx("play"); const msg=x.c.name+" is now on "+(foe?"the AI's ":"")+y.c.name+(gives||bad?" ("+[gives,bad].filter(Boolean).join(", ")+")":"")+"."; glog(g,msg); after(); render(); toast(msg);}; if(ab&&!free)payAbility(g,x,ab,fin); else fin();};
+  sfx("pick"); openSheet(h("h2",{text:(ab&&!free?ab.label+": ":"")+"Put "+x.c.name+" on which creature?"}),gives||bad?h("p",{class:"note",text:"The creature "+[gives?"gets "+gives:null,bad].filter(Boolean).join(" and ")+"."}):h("p",{class:"note",text:"Spellbook attaches it. Apply its other effects yourself."}),
+    mine.length&&foes.length?h("h3",{text:"Your creatures"}):null,
+    mine.map(y=>h("button",{class:"trow",type:"button","aria-label":"Put it on "+y.c.name,onclick:()=>put(y)},cardRow(y,h("span",{class:"tag",text:x.at===y.i&&!x.ato?"On it now":"Choose"})))),
+    foes.length?[h("h3",{text:"The AI's creatures"}),foes.map(y=>h("button",{class:"trow",type:"button","aria-label":"Put it on the AI's "+y.c.name,onclick:()=>put(y,true)},cardRow(y,h("span",{class:"tag",text:x.at===y.i&&x.ato?"On it now":"Choose"}))))]:null,
     h("p",{class:"note",text:"Close this to leave things as they are."}));}
 function useAbility(g,x,ab){
   if(ab.equip){attachTo(g,x);return;}
@@ -2355,20 +2437,20 @@ function pickTarget(g,x,fx,done){
     h("p",{class:"note",text:"Close this to keep the card in your hand."}));
 }
 function castAt(g,x,from,r,fx,tg){
-  const msg=commitPlay(g,x,from,r), d=applyFx(g,g,fx,tg), dead=sweep(g); sfx(fx.k==="dmg"||fx.k==="destroy"||fx.k==="exile"?"burn":"play"); glog(g,x.c.name+": "+d+"."+(dead.length?" Died: "+dead.join(", ")+".":""));
+  const msg=commitPlay(g,x,from,r), d0=applyFx(g,g,fx,tg), a0=autoPart(g,x,(x.c.text||"").split(" // ")[0],true), d=d0+(a0?", "+a0:""), dead=sweep(g); sfx(fx.k==="dmg"||fx.k==="destroy"||fx.k==="exile"?"burn":"play"); glog(g,x.c.name+": "+d+"."+(dead.length?" Died: "+dead.join(", ")+".":""));
   checkOver(g); after(); render(); if(g.over)sheetOver(g); else toast(x.c.name+": "+d+"."+(dead.length?" Died: "+dead.join(", ")+".":""));
 }
-const canAttack=(s,x)=>isCre(x)&&!x.t&&(x.et!==s.turn||kwx(x,"Haste"))&&!kwx(x,"Defender")&&ptOf(x)[0]>0;
-const canBlock=(a,b)=>isCre(b)&&!b.t&&(!kwx(a,"Flying")||kwx(b,"Flying")||kwx(b,"Reach"));
+const canAttack=(s,x)=>isCre(x)&&!x.t&&(x.et!==s.turn||kwx(x,"Haste"))&&!kwx(x,"Defender")&&ptOf(x)[0]>0&&!attsOf(x).some(a=>attBonus(a.c).noAtk);
+const canBlock=(a,b)=>isCre(b)&&!b.t&&canBlockAt(b)&&!unblockable(a)&&(!kwx(a,"Flying")||kwx(b,"Flying")||kwx(b,"Reach"));
 function fight(g,A,D,ids,blk){ /* A attacks D. blk maps attacker id to blocker id */
   const out=[], who=s=>s===g?"You":"The AI"; let face=0;
   const dead=x=>{const t=ptOf(x)[1]; return (x.dt||t<=(x.dmg||0))&&!kwx(x,"Indestructible");};
   for(const id of ids){const a=A.bf.find(x=>x.i===id); if(!a)continue; if(!kwx(a,"Vigilance"))a.t=true;
     const ap=ptOf(a)[0], b=blk[id]!=null?D.bf.find(x=>x.i===blk[id]):null;
-    if(!b){ if(ap>0){D.life-=ap; face+=ap; if(kwx(a,"Lifelink"))A.life+=ap;} out.push(a.c.name+" ("+ptText(a)+") is not blocked: "+ap+" damage to "+(D===g?"you":"the AI")+"."); continue; }
+    if(!b){const dmg=ap*(kwx(a,"Double strike")?2:1); if(dmg>0){D.life-=dmg; face+=dmg; if(kwx(a,"Lifelink"))A.life+=dmg; if(A===g)(g.hits=g.hits||[]).push(a.i);} out.push(a.c.name+" ("+ptText(a)+") is not blocked: "+dmg+" damage to "+(D===g?"you":"the AI")+"."); continue; }
     const bp=ptOf(b)[0], bt=ptOf(b)[1], afs=kwx(a,"First strike")||kwx(a,"Double strike"), bfs=kwx(b,"First strike")||kwx(b,"Double strike");
     const aHit=()=>{let need=Math.max(0,bt-(b.dmg||0)); if(kwx(a,"Deathtouch"))need=Math.min(need,1); let toB=ap, over=0; if(kwx(a,"Trample")){toB=Math.min(ap,need); over=ap-toB;}
-      b.dmg=(b.dmg||0)+toB; if(toB>0&&kwx(a,"Deathtouch"))b.dt=true; if(over>0){D.life-=over;face+=over;} if(kwx(a,"Lifelink")&&ap>0)A.life+=ap;};
+      b.dmg=(b.dmg||0)+toB; if(toB>0&&kwx(a,"Deathtouch"))b.dt=true; if(over>0){D.life-=over;face+=over; if(A===g)(g.hits=g.hits||[]).push(a.i);} if(kwx(a,"Lifelink")&&ap>0)A.life+=ap;};
     const bHit=()=>{a.dmg=(a.dmg||0)+bp; if(bp>0&&kwx(b,"Deathtouch"))a.dt=true; if(kwx(b,"Lifelink")&&bp>0)D.life+=bp;};
     if(afs&&!bfs){aHit(); if(!dead(b))bHit();} else if(bfs&&!afs){bHit(); if(!dead(a))aHit();} else{aHit();bHit();}
     out.push(b.c.name+" ("+ptText(b)+") blocks "+a.c.name+" ("+ptText(a)+")."+(dead(a)&&dead(b)?" Both die.":dead(a)?" "+a.c.name+" dies.":dead(b)?" "+b.c.name+" dies.":" Both survive."));
@@ -2390,7 +2472,10 @@ function sheetAttack(g){
   const on=new Set(can.map(x=>x.i));
   const draw=()=>openSheet(h("h2",{text:"Attack the AI"}),h("p",{class:"note",text:"Tap a creature to leave it home. Creatures that came in this turn can't attack unless they have haste."}),
     can.map(x=>h("button",{class:"trow"+(on.has(x.i)?" on":""),type:"button","aria-pressed":String(on.has(x.i)),onclick:()=>{ if(on.has(x.i))on.delete(x.i); else on.add(x.i); sfx("click"); draw(); }},cardRow(x,h("span",{class:"tag",text:on.has(x.i)?"Attacking":"Staying"})))),
-    h("div",{class:"acts"},h("button",{class:"btn primary",type:"button",disabled:!on.size,text:"Attack with "+on.size,onclick:()=>{const ids=[...on]; g.atk=g.turn; sfx("burn"); const lines=fight(g,g,g.opp,ids,aiBlocks(g,ids)); checkOver(g); after(); $("#sheet").classList.remove("open"); render(); if(g.over)sheetOver(g); else openSheet(h("h2",{text:"Combat"}),h("ul",{class:"log"},lines.map(t=>h("li",{text:t}))),h("p",{class:"note",text:"The AI is at "+g.opp.life+" life."}));}})));
+    h("div",{class:"acts"},h("button",{class:"btn primary",type:"button",disabled:!on.size,text:"Attack with "+on.size,onclick:()=>{const ids=[...on]; g.atk=g.turn; sfx("burn"); $("#sheet").classList.remove("open"); g.hits=[];
+        const pre=fireAuto(g,"attack",ids.map(id=>g.bf.find(x=>x.i===id)).filter(Boolean)); const lines=pre.concat(fight(g,g,g.opp,ids,aiBlocks(g,ids))); checkOver(g); after(); render();
+        const hitters=(g.hits||[]).map(id=>g.bf.find(x=>x.i===id)).filter(Boolean); g.hits=[];
+        runQueue(g,g.over?[]:trigList(g,"hit",hitters),{},msgs=>{ if(g.over){sheetOver(g);return;} openSheet(h("h2",{text:"Combat"}),h("ul",{class:"log"},lines.concat(msgs).map(t=>h("li",{text:t}))),h("p",{class:"note",text:"The AI is at "+g.opp.life+" life."})); });}})));
   draw();
 }
 function aiTarget(g,fx){
@@ -2405,23 +2490,7 @@ function aiTurn(g){ /* the AI's whole turn: untap, draw, land, spells, attack */
   const o=g.opp, did=[]; clearDamage(g);
   const had=o.lib.length; nextTurn(o); if(!had){did.push("The AI could not draw: its library is empty.");}
   const land=o.hand.find(x=>isLand(x.c)); if(land){const r=checkPlay(o,land,"hand"); if(r.ok&&r.land){commitPlay(o,land,"hand",r); did.push("Played "+land.c.name+".");}}
-  let guard=0, again=true;
-  while(again&&guard++<14&&!g.over){again=false;
-    for(const x of o.hand.filter(y=>!isLand(y.c)).sort((a,b)=>(b.c.mv||0)-(a.c.mv||0))){const r=checkPlay(o,x,"hand"); if(!r.ok||r.land)continue;
-      if(isSpellCard(x.c)){const fx=spellFx(x.c); if(!fx)continue; if(fx.each){commitPlay(o,x,"hand",r); g.life-=fx.n; if(fx.gain)o.life+=fx.gain; did.push("Cast "+x.c.name+": "+fx.n+" damage to you.");}
-        else{const tg=aiTarget(g,fx); if(!tg)continue; commitPlay(o,x,"hand",r); did.push("Cast "+x.c.name+": "+applyFx(g,o,fx,tg)+".");} }
-      else{commitPlay(o,x,"hand",r); did.push("Cast "+x.c.name+(isCre(x)?" ("+ptText(x)+")":"")+".");}
-      again=true; break;}
-    const dead=sweep(g); if(dead.length)did.push("Died: "+dead.join(", ")+"."); checkOver(g);
-  }
-  if(g.over){g.cmb=null; finishAi(g,did); return;}
-  const atk=o.bf.filter(x=>canAttack(o,x)), blockers=g.bf.filter(x=>isCre(x)&&!x.t), total=atk.reduce((n,a)=>n+ptOf(a)[0],0);
-  const maxBT=Math.max(0,...blockers.map(b=>ptOf(b)[1])), maxBP=Math.max(0,...blockers.map(b=>ptOf(b)[0]));
-  const go=total>=g.life||!blockers.length?atk:atk.filter(a=>!blockers.some(b=>canBlock(a,b))||(ptOf(a)[0]>=maxBT&&ptOf(a)[1]>maxBP)||atk.length>=blockers.length+2);
-  if(!go.length){finishAi(g,did);return;}
-  g.cmb={atk:go.map(a=>a.i),blk:{},did}; sfx("burn");
-  if(!blockers.some(b=>go.some(a=>canBlock(a,b)))){resolveAiAttack(g);return;}
-  saveGame(); render(); sheetBlocks(g);
+  g.ait={did,guard:0,skip:[]}; aiMain(g);
 }
 function sheetBlocks(g){
   const o=g.opp, c=g.cmb; if(!c)return; const atk=c.atk.map(id=>o.bf.find(x=>x.i===id)).filter(Boolean), total=atk.reduce((n,a)=>n+ptOf(a)[0],0);
@@ -2435,14 +2504,14 @@ function sheetBlocks(g){
 function resolveAiAttack(g){const c=g.cmb; if(!c)return; const lines=fight(g,g.opp,g,c.atk,c.blk); g.cmb=null; checkOver(g); finishAi(g,c.did.concat(lines));}
 function finishAi(g,did){
   const o=g.opp; while(o.hand.length>7)moveCard(o,o.hand[0].i,"gy");
-  clearDamage(g); if(!g.over){nextTurn(g);} sfx("turn"); after(); render();
-  if(g.over){sheetOver(g);return;}
+  clearDamage(g); let up=[]; if(!g.over){nextTurn(g); up=fireAuto(g,"upkeep",g.bf.slice());} sfx("turn"); after(); render();
+  if(g.over){sheetOver(g);return;} did=did.concat(up.map(t=>"Your upkeep. "+t));
   openSheet(h("h2",{text:"The AI's turn "+o.turn}),did.length?h("ul",{class:"log"},did.map(t=>h("li",{text:t}))):h("p",{text:"The AI did nothing this turn."}),
     h("p",{class:"note",text:"You are at "+g.life+" life, the AI is at "+o.life+". It is now your turn "+g.turn+": you untapped and drew a card."}));
 }
 function aiMat(g){
   const o=g.opp, L=o.bf.filter(x=>isLand(x.c)), R=o.bf.filter(x=>!isLand(x.c));
-  const oc=x=>{const el=pc(x,()=>openViewer([x],0,"opp","The AI's card"+(x.t?", tapped":""))); if(isCre(x))el.append(h("span",{class:"ptb"+(x.dmg?" hurt":""),text:ptText(x)})); return el;};
+  const oc=x=>{const el=pc(x,()=>openViewer([x],0,"opp","The AI's card"+(x.t?", tapped":""))); if(isCre(x)){el.append(h("span",{class:"ptb"+(x.dmg?" hurt":""),text:ptText(x)})); const w=attsOf(x); if(w.length)el.append(h("span",{class:"atg",text:"+ "+w.map(a=>a.c.name).join(", ")}));} return el;};
   return h("div",{class:"oppside"},h("div",{class:"row",style:"justify-content:center"},h("strong",{class:"olife","aria-label":"The AI's life",text:o.life}),h("b",{text:"AI · "+o.deckName}),h("span",{class:"mtag",text:"Hand "+o.hand.length}),h("span",{class:"mtag",text:"Library "+o.lib.length}),
       o.gy.length?act("Graveyard "+o.gy.length,()=>openSheet(h("h2",{text:"The AI's graveyard"}),h("p",{text:o.gy.map(x=>x.c.name).join(", ")}))):null),
     L.length?h("div",{class:"lane lands"},stacksOf(L,oc)):null,
@@ -2454,10 +2523,11 @@ function startGame(d){resetUndo();game=newGame(d);game.vs=table?"":ls.get("sb.vs
 function endTurn(g,force){ /* rule: discard down to seven cards before your turn ends */
   if(!force&&g.hand.length>7){sfx("error");const n=g.hand.length-7; openSheet(h("h2",{text:"Discard "+n+" card"+(n===1?"":"s")+" first"}),h("p",{text:"You have "+g.hand.length+" cards in hand. The rules have you discard down to 7 before your turn ends. Tap cards in your hand and choose Discard, then end the turn."}),
       h("p",{class:"note",text:"If a card gives you no maximum hand size, end the turn anyway."}),h("div",{class:"acts"},act("End the turn anyway",()=>{$("#sheet").classList.remove("open");endTurn(g,true);})));return;}
+  const endMsgs=fireAuto(g,"end",g.bf.slice());
   if(g.opp&&!g.over){aiTurn(g);return;}
-  nextTurn(g);sfx("turn");after();render();
+  nextTurn(g); const up=fireAuto(g,"upkeep",g.bf.slice()); sfx("turn");after();render(); const all=endMsgs.concat(up); if(all.length)toast(all.join(" "));
 }
-function after(){ if(game)fixAtt(game); saveGame();sendSeat();}
+function after(){ if(game){fixAtt(game); if(game.died&&game.died.length){const d=game.died; game.died=[]; const msgs=[]; for(const x of d)for(const t of triggersOf(x.c))if(t.ev==="dies")resolveText(game,{c:x.c},t.text,{auto:true,tell:true},m=>{ if(m)msgs.push(m); }); if(msgs.length)setTimeout(()=>toast(msgs.join(" ")),30);} } saveGame();sendSeat();}
 function doMove(id,to,where){moveCard(game,id,to,where);after();closeSheet();}
 function setTap(x,t){x.t=t; game.float=(game.float||[]).filter(v=>v!==x.i); if(t&&manaOf(x.c))game.float.push(x.i); glog(game,x.c.name+(t?" tapped.":" untapped."));}
 function toggleTap(x){setTap(x,!x.t);sfx("tap");after();render();}
@@ -2469,12 +2539,12 @@ function tryPlay(x,from,force){
   if(g.opp&&!g.over&&!r.land&&isSpellCard(x.c)){const fx=spellFx(x.c);
     if(fx&&fx.each){commitPlay(g,x,from,r); g.opp.life-=fx.n; if(fx.gain)g.life+=fx.gain; sfx("burn"); glog(g,x.c.name+": "+fx.n+" damage to the AI."); checkOver(g); after(); render(); if(g.over)sheetOver(g); else toast(x.c.name+": "+fx.n+" damage to the AI."); return;}
     if(fx){pickTarget(g,x,fx,tg=>castAt(g,x,from,r,fx,tg));return;} }
-  const msg=commitPlay(g,x,from,r); sfx(r.land?"land":"play"); let extra="";
-  const txt=(x.c.text||"").split(" // ")[0], spell=!r.land&&isSpellCard(x.c), etb=(/(?:^|\n)When (?:this|[^,\n]*?) enters(?: the battlefield)?,([^\n]*)/i.exec(txt)||[])[1]||"", doTxt=spell?txt:etb;
-  if(doTxt){const a=autoFx(g,x,doTxt); if(a){extra=" "+x.c.name+": "+a+"."; glog(g,x.c.name+": "+a+".");}}
-  after(); render(); if(!r.land||r.forced||extra)toast((r.land&&!r.forced?"":msg)+extra);
-  const sf2=doTxt?searchFx(doTxt):null; if(sf2){sheetSearch(g,x,sf2,()=>{ if(/Aura/.test(x.c.type)&&g.bf.includes(x)&&g.bf.some(y=>isCre(y)&&y!==x))attachTo(g,x,true); });return;}
-  if(/Aura/.test(x.c.type)&&g.bf.includes(x)&&g.bf.some(y=>isCre(y)&&y!==x))attachTo(g,x,true);
+  const msg=commitPlay(g,x,from,r); sfx(r.land?"land":"play");
+  const txt=(x.c.text||"").split(" // ")[0], spell=!r.land&&isSpellCard(x.c), aura=()=>{ if(/Aura/.test(x.c.type)&&g.bf.includes(x)&&(g.bf.some(y=>isCre(y)&&y!==x)||(g.opp&&g.opp.bf.some(isCre))))attachTo(g,x,true); };
+  after(); render();
+  if(spell){resolveText(g,x,txt,{},m=>{toast(msg+(m?" "+m:""));});return;}
+  const q=trigList(g,"etb",[x]); if(!r.land||r.forced)toast(msg);
+  if(q.length)runQueue(g,q,{},msgs=>{ if(msgs.length)toast(msgs.join(" ")); aura(); }); else aura();
 }
 let dragging=false, peekEl=null;
 function showPeek(c,hand){hidePeek(); peekEl=h("div",{class:"peek"+(hand?" hp":""),"aria-hidden":"true"},h("div",{class:"bigc"},cardImg(c))); document.body.append(peekEl);}
@@ -2544,10 +2614,10 @@ function fanCtl(fan,g){
 }
 function cardActions(x,zone){
   const A=[]; const mv=(l,to,w,p)=>A.push(act(l,()=>doMove(x.i,to,w),p));
-  if(zone==="bf"){const g=game, mineBf=g.bf.includes(x), abs=mineBf?abilitiesOf(x.c):[], aura=/Aura/.test(x.c.type), host=x.at!=null?g.bf.find(y=>y.i===x.at):null;
+  if(zone==="bf"){const g=game, mineBf=g.bf.includes(x), abs=mineBf?abilitiesOf(x.c):[], aura=/Aura/.test(x.c.type), host=x.at!=null?(x.ato&&g.opp?g.opp.bf:g.bf).find(y=>y.i===x.at):null;
     abs.forEach(ab=>A.push(act(ab.equip&&host?ab.label+" (move it)":ab.label,()=>{$("#sheet").classList.remove("open");useAbility(g,x,ab);},true)));
     if(mineBf&&aura)A.push(act(host?"Move to another creature":"Put on a creature",()=>{$("#sheet").classList.remove("open");attachTo(g,x,true);},true));
-    if(host)A.push(act("Take off "+host.c.name,()=>{delete x.at;glog(g,x.c.name+" came off "+host.c.name+".");after();closeSheet();}));
+    if(host)A.push(act("Take off "+host.c.name,()=>{delete x.at;delete x.ato;glog(g,x.c.name+" came off "+host.c.name+".");after();closeSheet();}));
     A.push(act(x.t?"Untap":"Tap",()=>{setTap(x,!x.t);after();closeSheet();},!abs.length&&!aura));
     A.push(act("Add a counter",()=>{x.k=(x.k||0)+1;after();closeSheet();}),act("Remove a counter",()=>{x.k=(x.k||0)-1;after();closeSheet();}));
     mv("To graveyard","gy");mv("Exile","ex");mv("Return to hand","hand"); if(x.cz)mv("To command zone","cmd"); mv("Top of library","lib","top");mv("Bottom of library","lib","bottom");}
@@ -2630,10 +2700,10 @@ function viewPlay(){
   }
   const g=game; if(g.phase==="mull")return [viewStart(g)];
   const lands=g.bf.filter(x=>isLand(x.c)), crea=g.bf.filter(x=>!isLand(x.c)&&(/Creature/.test(x.c.type)||x.tok)), other=g.bf.filter(x=>!lands.includes(x)&&!crea.includes(x));
-  const bfc=x=>{let t=0; const menu=/Equipment|Aura/.test(x.c.type)||(!isCre(x)&&!manaOf(x.c)&&abilitiesOf(x.c).length>0), host=x.at!=null?g.bf.find(y=>y.i===x.at):null, worn=isCre(x)?attsOf(x):[];
+  const bfc=x=>{let t=0; const menu=/Equipment|Aura/.test(x.c.type)||(!isCre(x)&&!manaOf(x.c)&&abilitiesOf(x.c).length>0), host=x.at!=null?(x.ato&&g.opp?g.opp.bf:g.bf).find(y=>y.i===x.at):null, worn=isCre(x)?attsOf(x):[];
     const el=pc(x,()=>{ if(menu){openViewer([x],0,"bf");return;} if(t){clearTimeout(t);t=0;openViewer([x],0,"bf");} else t=setTimeout(()=>{t=0;toggleTap(x);},240); });
     if(isCre(x)&&(g.opp||worn.length))el.append(h("span",{class:"ptb"+(x.dmg?" hurt":""),text:ptText(x)}));
-    if(host)el.append(h("span",{class:"atg",text:"on "+host.c.name}));
+    if(host)el.append(h("span",{class:"atg",text:"on "+(x.ato?"AI's ":"")+host.c.name}));
     if(worn.length)el.append(h("span",{class:"atg",text:"+ "+worn.map(a=>a.c.name).join(", ")}));
     return el;};
   const vw=Math.min(window.innerWidth||375,860), cw=Math.round(Math.max(70,Math.min(118,vw*0.22))), n=g.hand.length, step=n>1?Math.min(cw*0.7,(vw-28-cw)/(n-1)):0;
@@ -2655,7 +2725,7 @@ function viewPlay(){
       h("button",{class:"zb",type:"button","aria-label":"Graveyard, "+g.gy.length+" cards",onclick:()=>sheetZone("gy",0)},h("span",{class:"zi"},topFace("gy")),h("span",{text:"Yard "+g.gy.length})),
       h("button",{class:"zb",type:"button","aria-label":"Library, "+g.lib.length+" cards. Tap to draw.",onclick:()=>{glog(g,drawN(g,1)?"Drew a card.":"Library is empty.");sfx("draw");after();render();}},h("span",{class:"zi"},g.lib.length?h("span",{class:"back",text:g.lib.length}):h("span",{class:"empty"})),h("span",{text:"Draw"})),
       g.opp&&!g.over&&!g.cmb&&g.atk!==g.turn&&g.bf.some(x=>canAttack(g,x))?h("button",{class:"btn atkb",type:"button","aria-label":"Attack the AI",text:"Attack",onclick:()=>sheetAttack(g)}):null,
-      g.cmb?h("button",{class:"btn primary next",type:"button",text:"Blocks ›",onclick:()=>sheetBlocks(g)}):g.over?h("button",{class:"btn primary next",type:"button",text:"Result ›",onclick:()=>sheetOver(g)}):
+      g.rsp?h("button",{class:"btn primary next",type:"button",text:"Respond ›",onclick:()=>sheetRespond(g)}):g.cmb?h("button",{class:"btn primary next",type:"button",text:"Blocks ›",onclick:()=>sheetBlocks(g)}):g.over?h("button",{class:"btn primary next",type:"button",text:"Result ›",onclick:()=>sheetOver(g)}):
       h("button",{class:"btn primary next",type:"button","aria-label":(g.opp?"End your turn":"Next turn")+". Now turn "+g.turn,text:g.opp?"End ›":"Next turn ›",onclick:()=>endTurn(g)})),
     fanCtl(h("div",{class:"fan",style:"--w:"+cw+"px"},n?g.hand.map((x,i)=>{const o=i-(n-1)/2, el=handCard(g,x,i); el.style.left="calc(50% + "+(o*step-cw/2).toFixed(1)+"px)"; el.style.transform="rotate("+(o*3).toFixed(1)+"deg) translateY("+(o*o*1.6).toFixed(1)+"px)"; el.style.zIndex=String(n-i); return el;}):h("p",{class:"hint",style:"text-align:center;padding-top:14px",text:"Your hand is empty."})),g))];
 }
