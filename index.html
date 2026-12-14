@@ -528,6 +528,7 @@ body:not(.at-home):not(.at-life)::before{content:"";position:fixed;inset:0;z-ind
 .ts .pc.t,.sheetlane .pc.t{width:var(--w)}
 .ts .pc.t .pci{transform:translate(-50%,-50%) rotate(14deg);filter:brightness(.55)}
 .grid.srch{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.grid.srch .pic{position:relative;padding:0;border:2px solid transparent;border-radius:8px;background:none;cursor:pointer;display:flex;flex-direction:column;gap:3px}.grid.srch .pic.on{border-color:var(--accent)}.grid.srch .pic img{display:block;width:100%;aspect-ratio:63/88;border-radius:4.75% / 3.5%}.grid.srch .sname{font-size:11px;line-height:1.2;color:var(--muted);text-align:center}.grid.srch .badge{position:absolute;top:4px;left:4px}
+.chip.cmdchip{align-self:center;display:inline-flex;align-items:center;gap:2px;max-width:100%}
 .atg{position:absolute;left:2px;right:2px;bottom:2px;z-index:2;background:rgba(10,8,16,.88);color:#f6dc9a;border:1px solid rgba(246,220,154,.5);border-radius:6px;padding:1px 4px;font:600 9.5px/1.25 var(--body);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ptb{position:absolute;right:2px;top:2px;z-index:2;background:rgba(10,8,16,.86);color:#f6dc9a;border:1px solid rgba(246,220,154,.5);border-radius:7px;padding:0 5px;font:700 12px var(--body)}.ptb.hurt{color:#ff8f8f;border-color:#ff8f8f}
 .crow{display:flex;align-items:center;gap:10px;text-align:left;width:100%}.cthumb{flex:0 0 44px;width:44px}.cthumb img,.cthumb .rc{width:44px;height:auto;aspect-ratio:63/88;border-radius:4px;display:block}.cinfo{flex:1;display:flex;flex-direction:column;min-width:0;text-align:left}.crow .tag{flex:0 0 auto}.bar .next{white-space:nowrap}.cinfo small{color:var(--muted)}
@@ -895,10 +896,11 @@ function checkup(d){
   if(out.length===1&&p.have===p.target)out.push("Nothing else stands out.");
   return out;
 }
-function buildQuery(text,mode,colors,mv){ /* turn the search box and filters into a Scryfall search */
+function buildQuery(text,mode,colors,mv,ident){ /* turn the search box and filters into a Scryfall search */
   const t=String(text).replace(/["“”]/g,"").trim(), parts=[];
   if(t){ if(mode==="text")parts.push('o:"'+t+'"'); else if(mode==="type")parts.push(...t.split(/\s+/).map(w=>"t:"+w)); else if(mode==="any")parts.push('(name:"'+t+'" or o:"'+t+'" or t:"'+t+'")'); else parts.push(t); }
   if(colors&&colors.length)parts.push("c>="+colors.join("").toLowerCase());
+  if(ident)parts.push("id<="+(ident.length?ident.join("").toLowerCase():"c")); /* colour identity counts every mana symbol on the card, including ones in its rules text */
   if(mv==="1")parts.push("mv<=1"); else if(mv==="6")parts.push("mv>=6"); else if(mv)parts.push("mv="+mv);
   return parts.join(" ");
 }
@@ -1112,9 +1114,11 @@ async function fetchCards(keys){ /* keys: card names or Scryfall ids */
   return got;
 }
 const netError=()=>HOSTED?"The card lookup didn't come back. Try again in a moment.":"Couldn't reach the Scryfall card database. Check your internet connection and try again.";
-let searchSeq=0, sMode=ls.get("sb.smode","name"), sColors=[], sMv="";
+let searchSeq=0, sMode=ls.get("sb.smode","name"), sColors=[], sMv="", sCmd=ls.get("sb.scmd",true)!==false;
+function searchIdent(){ /* the colours the deck you're adding to is allowed, or null when the filter is off or there's nothing to go on */
+  const d=decks.get(activeDeck); if(!sCmd||!d||!d.cards.length)return null; const cm=d.cards.some(e=>e.b==="cmd"); if(!cm&&d.format!=="commander")return null; if(!cm&&!d.cards.some(e=>!isLand(e.c)))return null; return deckIdentity(d);}
 async function runSearch(q,typing){
-  q=q.trim(); lastQuery=q; const id=++searchSeq, query=buildQuery(q,sMode,sColors,sMv);
+  q=q.trim(); lastQuery=q; const id=++searchSeq, ident=searchIdent(), query=buildQuery(q,sMode,sColors,sMv,ident);
   if(q.length<2&&!(sColors.length||sMv)||!query){results=null;drawResults();return;}
   if(!typing||!results){results={q,cards:results?results.cards:[],note:HOSTED?"Looking up cards…":"Searching…"};drawResults();}
   try{
@@ -1175,7 +1179,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 14, 3:00 AM";
+const BUILD="Dec 14, 3:25 AM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
@@ -2200,8 +2204,9 @@ let sFilt=false;
 function viewSearch(){
   const my=[...decks.values()].filter(mine).sort((a,b)=>b.updated-a.updated); const d=decks.get(activeDeck);
   const again=fn=>{fn(); clearTimeout(typeT); render(); runSearch(lastQuery);};
-  const nf=(sMode!=="name"?1:0)+(sColors.length?1:0)+(sMv?1:0);
-  const sum=[{name:"Name",text:"Rules text",type:"Type",any:"Anything"}[sMode]||"Name",sColors.length?sColors.map(k=>({W:"White",U:"Blue",B:"Black",R:"Red",G:"Green"})[k]).join(", "):null,sMv?({"1":"0\u20131 mana","6":"6+ mana"}[sMv]||sMv+" mana"):null,"adding to "+(d?d.name:"a new deck")].filter(Boolean).join(" \u00b7 ");
+  const idn=searchIdent(), cmdDeck=d&&(d.format==="commander"||d.cards.some(e=>e.b==="cmd")), cmdCard=d&&d.cards.find(e=>e.b==="cmd"), idAll=d&&cmdDeck?deckIdentity(d):[];
+  const nf=(sMode!=="name"?1:0)+(sColors.length?1:0)+(sMv?1:0)+(idn?1:0);
+  const sum=[{name:"Name",text:"Rules text",type:"Type",any:"Anything"}[sMode]||"Name",sColors.length?sColors.map(k=>({W:"White",U:"Blue",B:"Black",R:"Red",G:"Green"})[k]).join(", "):null,sMv?({"1":"0\u20131 mana","6":"6+ mana"}[sMv]||sMv+" mana"):null,idn?"fits "+(idn.join("")||"colorless")+" commander":null,"adding to "+(d?d.name:"a new deck")].filter(Boolean).join(" \u00b7 ");
   return [pageHead("Cards"),
     HOSTED?h("p",{class:"lead center"},"This is the preview inside Claude, where card lookups use Claude. The real app searches the full card database with pictures: ",h("a",{href:"https://20sideddies.github.io/spellbook/",style:"color:var(--accent)",text:"open Spellbook"}),"."):null,
     h("form",{class:"row",onsubmit:e=>{e.preventDefault();clearTimeout(typeT);runSearch($("#q").value);}},
@@ -2213,6 +2218,9 @@ function viewSearch(){
     h("div",{class:"seg",role:"group","aria-label":"What to search"},[["name","Name"],["text","Rules text"],["type","Type"],["any","Anything"]].map(([v,t])=>h("button",{class:sMode===v?"on":"",type:"button","aria-pressed":String(sMode===v),text:t,onclick:()=>again(()=>{sMode=v;ls.set("sb.smode",v);})}))),
     h("div",{class:"chips"},COLORS.map(k=>h("button",{class:"chip"+(sColors.includes(k)?" on":""),type:"button","aria-pressed":String(sColors.includes(k)),"aria-label":BASICNAME[k]+" color",onclick:()=>again(()=>{sColors=sColors.includes(k)?sColors.filter(x=>x!==k):[...sColors,k];})},h("span",{class:"pip "+k,style:"margin:0",text:k}))),
       h("select",{class:"field",id:"smv","aria-label":"Mana value",onchange:e=>again(()=>{sMv=e.target.value;})},[["","Any cost"],["1","0\u20131 mana"],["2","2 mana"],["3","3 mana"],["4","4 mana"],["5","5 mana"],["6","6+ mana"]].map(([v,t])=>h("option",{value:v,selected:sMv===v,text:t})))),
+    cmdDeck?h("button",{class:"chip cmdchip"+(sCmd?" on":""),type:"button","aria-pressed":String(sCmd),onclick:()=>again(()=>{sCmd=!sCmd;ls.set("sb.scmd",sCmd);})},
+      h("span",{text:(sCmd?"\u2713 ":"")+"Only cards "+(cmdCard?cmdCard.c.name.split(",")[0]:"my commander")+" allows"}),idAll.length?idAll.map(k=>h("span",{class:"pip "+k,style:"margin:0 0 0 3px",text:k})):h("span",{class:"note",text:" (colorless)"})):null,
+    cmdDeck&&sCmd?h("p",{class:"note center",text:"Hides any card with a mana symbol outside those colors, whether it's in the cost or in the card's text."}):null,
     h("p",{class:"note center",text:sMode==="text"?"Finds every card with those words in its rules text, like graveyard or draw a card.":sMode==="type"?"Finds cards by type or creature type, like goblin, dragon or legendary artifact.":sMode==="any"?"Looks in the name, the rules text and the type line.":"Finds cards by name."}),
     h("div",{class:"row",style:"justify-content:center"},h("label",{class:"note",for:"addto",text:"Add to"}),h("select",{class:"field",id:"addto",onchange:e=>{if(e.target.value==="new"){newDeck();render();}else{activeDeck=e.target.value;ls.set("sb.active",activeDeck);}}},
       my.map(x=>h("option",{value:x.id,selected:d&&x.id===d.id,text:x.name})),h("option",{value:"new",selected:!my.length,text:"A new deck"})))):h("button",{class:"fsum",type:"button","aria-label":"Open the filters",onclick:()=>{sFilt=true;render();}},h("span",{text:sum})),
