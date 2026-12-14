@@ -1162,7 +1162,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 13, 8:05 PM";
+const BUILD="Dec 13, 9:20 PM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
@@ -1783,11 +1783,12 @@ function deckCards(d,ed,groups){
 function deckOrder(d){return GROUPS.flatMap(g=>d.cards.filter(e=>groupOf(e)===g).sort((a,b)=>a.c.mv-b.c.mv||a.c.name.localeCompare(b.c.name)));}
 function sheetDeckCard(d,e,ed){ /* big view of a deck card; swipe left and right through the rest of the deck */
   const list=deckOrder(d).filter(x=>deckMode!=="pics"||deckCat==="All"||groupOf(x)===deckCat||x===e);
-  const acts=x=>{ if(!ed)return [];
+  const sim=x=>isLand(x.c)?null:act("Find similar cards",()=>sheetSimilar(d,x,()=>sheetDeckCard(d,x,ed)),true);
+  const acts=x=>{ if(!ed)return [sim(x)];
     const lab=h("b",{text:x.q+" in deck"}), bump=n=>()=>{x.q=Math.max(0,Math.min(99,x.q+n)); if(x.q<1){d.cards.splice(d.cards.indexOf(x),1);saveDeck(d);sfx("drop");closeSheet();toast(x.c.name+" removed.");return;} saveDeck(d); sfx(n>0?"draw":"drop"); lab.textContent=x.q+" in deck";};
     const qrow=h("div",{class:"qrow"},h("button",{type:"button","aria-label":"One fewer "+x.c.name,text:"\u2212",onclick:bump(-1)}),lab,h("button",{type:"button","aria-label":"One more "+x.c.name,text:"+",onclick:bump(1)}));
     const mv=b=>()=>{const t=d.cards.find(y=>y!==x&&y.b===b&&y.c.name===x.c.name); if(t){t.q=Math.min(99,t.q+x.q);d.cards.splice(d.cards.indexOf(x),1);} else x.b=b; saveDeck(d);closeSheet();};
-    return [qrow,x.b!=="main"?act("Move to main deck",mv("main")):null,x.b!=="side"?act("Move to sideboard",mv("side")):null,x.b!=="cmd"?act("Make commander",mv("cmd")):null,act("Remove from deck",()=>{d.cards.splice(d.cards.indexOf(x),1);saveDeck(d);closeSheet();})]; };
+    return [qrow,sim(x),x.b!=="main"?act("Move to main deck",mv("main")):null,x.b!=="side"?act("Move to sideboard",mv("side")):null,x.b!=="cmd"?act("Make commander",mv("cmd")):null,act("Remove from deck",()=>{d.cards.splice(d.cards.indexOf(x),1);saveDeck(d);closeSheet();})]; };
   openViewer(list,Math.max(0,list.indexOf(e)),"deck",null,acts);
 }
 let addBoard="main";
@@ -1913,9 +1914,28 @@ function similarQuery(c){const t=c.type.split(" // ")[0], tx=c.text||"", parts=[
   if(roles.length){parts.push("("+roles.map(r=>OT[r.k]).join(" or ")+")"); what.push(roles.map(r=>WORD[r.k]).join(" or "));}
   else{const th=THEMES.filter(x=>(x.rx&&x.rx.test(tx))||(x.ty&&x.ty.test(t)))[0];
     if(th){parts.push("("+th.q.replace(/\bmv<=\d+\s*/,"")+")"); what.push(th.label.toLowerCase()); if(!/t:/.test(th.q)&&kind[0]&&/Creature/.test(t))parts.push(kind[0]);}
-    else{const KW=["Flying","Trample","Deathtouch","Lifelink","Haste","Vigilance","Menace","First strike","Double strike","Hexproof","Flash","Ward","Reach","Indestructible"].filter(k=>new RegExp("(^|[\\n,] ?)"+k+"\\b","i").test(tx)).slice(0,2);
+    else{const PH=[["extra turn","extra turns"],["copy target","copying spells"],["gain control of","stealing things"],["take an extra","extra turns"],["can't be countered","uncounterable spells"],["double","doubling"],["whenever you cast","spell triggers"],["whenever a creature dies","death triggers"],["whenever you attack","attack triggers"],["enters the battlefield under your control","enter triggers"],["each opponent loses","draining opponents"],["each opponent","hitting every opponent"],["return target creature card from your graveyard","reanimation"],["from your graveyard","graveyard recursion"],["discard","discard"],["scry","scrying"],["proliferate","proliferate"],["untap","untapping"],["prevent all","damage prevention"],["life total","life total tricks"],["you gain","lifegain"],["flash","flash"],["goad","goad"],["monarch","the monarch"],["cost {1} less","cost reduction"],["costs {1} less","cost reduction"]].filter(([k])=>tx.toLowerCase().includes(k)).slice(0,2);
+      if(PH.length){ if(kind[0])parts.push(kind[0]); PH.forEach(([k])=>parts.push('o:"'+k+'"')); what.push(kind[1]+" with "+[...new Set(PH.map(x=>x[1]))].join(" and ")); return {q:parts.join(" "),what:what.join(", ")}; }
+      const KW=["Flying","Trample","Deathtouch","Lifelink","Haste","Vigilance","Menace","First strike","Double strike","Hexproof","Flash","Ward","Reach","Indestructible"].filter(k=>new RegExp("(^|[\\n,] ?)"+k+"\\b","i").test(tx)).slice(0,2);
       if(kind[0])parts.push(kind[0]); KW.forEach(k=>parts.push('kw:"'+k.toLowerCase()+'"')); what.push((KW.length?KW.join(" and ").toLowerCase()+" ":"")+kind[1]);}}
   return {q:parts.join(" "),what:what.join(", ")};}
+async function sheetSimilar(d,e,back){
+  const c=e.c, ed=mine(d), id=deckIdentity(d), cmdr=finishPlan(d).cmdr, sq=similarQuery(c), key="sim|"+c.name+"|"+id.join("")+cmdr, T="Cards like "+c.name;
+  openSheet(h("h2",{text:T}),h("p",{class:"note",text:"Looking for cards that do a similar job…"}));
+  let cards=themeCache.get(key), failed=false;
+  if(!cards){try{const j=await sf("/cards/search?order=edhrec&q="+encodeURIComponent((id.length?"id<="+id.join(""):"id=c")+(cmdr?" f:commander":"")+" -t:land "+sq.q)); cards=(j.data||[]).slice(0,120).map(fromScryfall).filter(Boolean).filter(k=>k.name!==c.name); cards.forEach(remember); themeCache.set(key,cards);}catch(err){cards=[];failed=true;}}
+  let n=8, only="all"; const mv=Math.round(c.mv);
+  const draw=()=>{const own=deckNames(d), pool=cards.filter(k=>only==="all"||(only==="less"?Math.round(k.mv)<mv:Math.round(k.mv)===mv)), list=pool.filter(k=>!own.has(k.name.split(" // ")[0].toLowerCase())), have=pool.filter(k=>own.has(k.name.split(" // ")[0].toLowerCase()));
+    const tab=(k,label)=>h("button",{class:"btn small"+(only===k?" on":""),type:"button","aria-pressed":String(only===k),text:label,onclick:()=>{only=k;n=8;draw();}});
+    openSheet(h("h2",{text:T}),
+      h("div",{class:"combo cutrow"},h("div",{class:"pic"},cardImg(c,false,true)),h("div",{class:"cuttx"},h("b",{text:"What it does: "+sq.what}),h("span",{text:"These are the most played cards in your colors that do the same kind of thing. Tap one to read it."}))),
+      h("div",{class:"mvtabs",role:"group","aria-label":"Mana cost filter"},tab("all","Any cost"),mv>=2?tab("less","Costs less"):null,tab("same","Same cost")),
+      failed?h("p",{class:"warnline",text:netError()}):null,
+      have.length?h("p",{class:"note",text:"Already in your deck: "+have.slice(0,8).map(k=>k.name).join(", ")+(have.length>8?" and more":"")+"."}):null,
+      list.length?sugGrid(list.slice(0,n),ed?k=>{addCard(d,k,"main");sfx("draw");softRender();toast(k.name+" added.");}:null,draw):(!failed?h("p",{class:"note",text:"I couldn't find other cards like this one"+(only!=="all"?" at that cost":"")+"."}):null),
+      h("div",{class:"acts"},list.length>n?act("Show more",()=>{n+=8;draw();}):null,act("\u2039 Back to "+c.name,back)));};
+  draw();
+}
 async function sheetCheaper(d,e,back){
   const c=e.c, ed=mine(d), id=deckIdentity(d), cmdr=finishPlan(d).cmdr, sq=similarQuery(c), mv=Math.round(c.mv), key="cheap|"+c.name+"|"+id.join("")+cmdr;
   openSheet(h("h2",{text:"Cheaper than "+c.name}),h("p",{class:"note",text:"Looking for cards that do a similar job for less mana…"}));
