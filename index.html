@@ -527,6 +527,7 @@ body:not(.at-home):not(.at-life)::before{content:"";position:fixed;inset:0;z-ind
 .stk .pc+.pc{margin-left:calc(var(--w)*-.6)}
 .ts .pc.t,.sheetlane .pc.t{width:var(--w)}
 .ts .pc.t .pci{transform:translate(-50%,-50%) rotate(14deg);filter:brightness(.55)}
+.grid.srch{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.grid.srch .pic{position:relative;padding:0;border:2px solid transparent;border-radius:8px;background:none;cursor:pointer;display:flex;flex-direction:column;gap:3px}.grid.srch .pic.on{border-color:var(--accent)}.grid.srch .pic img{display:block;width:100%;aspect-ratio:63/88;border-radius:4.75% / 3.5%}.grid.srch .sname{font-size:11px;line-height:1.2;color:var(--muted);text-align:center}.grid.srch .badge{position:absolute;top:4px;left:4px}
 .atg{position:absolute;left:2px;right:2px;bottom:2px;z-index:2;background:rgba(10,8,16,.88);color:#f6dc9a;border:1px solid rgba(246,220,154,.5);border-radius:6px;padding:1px 4px;font:600 9.5px/1.25 var(--body);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ptb{position:absolute;right:2px;top:2px;z-index:2;background:rgba(10,8,16,.86);color:#f6dc9a;border:1px solid rgba(246,220,154,.5);border-radius:7px;padding:0 5px;font:700 12px var(--body)}.ptb.hurt{color:#ff8f8f;border-color:#ff8f8f}
 .crow{display:flex;align-items:center;gap:10px;text-align:left;width:100%}.cthumb{flex:0 0 44px;width:44px}.cthumb img,.cthumb .rc{width:44px;height:auto;aspect-ratio:63/88;border-radius:4px;display:block}.cinfo{flex:1;display:flex;flex-direction:column;min-width:0;text-align:left}.crow .tag{flex:0 0 auto}.bar .next{white-space:nowrap}.cinfo small{color:var(--muted)}
@@ -1174,7 +1175,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 14, 12:40 AM";
+const BUILD="Dec 14, 1:50 AM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
@@ -2231,6 +2232,42 @@ function attBonus(c){const t=(c.text||"").replace(/\([^)]*\)/g,""); let p=0,q=0;
 function ownerOf(x){return [game,game&&game.opp].find(s=>s&&s.bf.includes(x))||null;}
 function attsOf(x){const s=ownerOf(x); return s?s.bf.filter(y=>y.at===x.i&&y!==x):[];}
 const kwx=(x,k)=>kw(x.c,k)||attsOf(x).some(a=>attBonus(a.c).kws.includes(k));
+/* ---- searching the library (fetch lands, tutors, ramp) and simple automatic effects ---- */
+const NUMW={a:1,an:1,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,x:1};
+function searchFx(text){const t=(text||"").replace(/\([^)]*\)/g,""), m=/search your library for (up to )?(a|an|one|two|three|four|\d+) ([^.]*?)(?:,| and | then |\.|$)/i.exec(t); if(!m)return null;
+  const what=m[3].replace(/\bcards?\b.*$/i,"").replace(/\b(with|that|named)\b.*$/i,"").trim(), full=m[3], n=NUMW[m[2].toLowerCase()]||Number(m[2])||1, low=what.toLowerCase(), rest=t.slice(m.index);
+  const SUB=["plains","island","swamp","mountain","forest","gate","desert","cave","aura","equipment","vehicle","saga"], TYPES=["land","creature","artifact","enchantment","instant","sorcery","planeswalker","battle"];
+  const subs=SUB.filter(k=>new RegExp("\\b"+k+"\\b").test(low)), types=TYPES.filter(k=>new RegExp("\\b"+k+"\\b").test(low)), basic=/\bbasic\b/.test(low), legend=/\blegendary\b/.test(low), mvm=/mana value (\d+) or less/i.exec(full), non=/\bnonland\b/.test(low)?"land":/\bnoncreature\b/.test(low)?"creature":"";
+  const known=!low||low==="card"||subs.length||types.length||basic, strict=known&&!/\bwith\b|\bthat\b|\bnamed\b/.test(full.replace(/with mana value \d+ or less/i,""));
+  const ok=c=>{const ty=(c.type||"").split(" // ")[0].toLowerCase(); if(basic&&!/\bbasic\b/.test(ty))return false; if(legend&&!/legendary/.test(ty))return false; if(non&&ty.includes(non))return false; if(mvm&&c.mv>Number(mvm[1]))return false;
+    if(subs.length||types.length){ if(!(subs.some(k=>new RegExp("\\b"+k+"\\b").test(ty))||types.some(k=>ty.includes(k))))return false; } return true;};
+  const split=/put one onto the battlefield( tapped)? and the other into your hand/i.test(rest);
+  const to=split?"split":/onto the battlefield/i.test(rest)?"bf":/on top of your library|on top\b/i.test(rest)&&!/into your hand/i.test(rest)?"top":/into your graveyard/i.test(rest)&&!/into your hand/i.test(rest)?"gy":"hand";
+  return {n,upto:!!m[1],what:(what||"card")+(mvm?" with mana value "+mvm[1]+" or less":""),ok,strict,to,tapped:/onto the battlefield tapped|battlefield tapped/i.test(rest),known};}
+function sheetSearch(g,src,sf,after2){ /* shows every card in your library that fits, lets you pick, puts it where the card says, then shuffles */
+  const pool=g.lib.slice().sort((a,b)=>a.c.name.localeCompare(b.c.name)), fit=sf.known?pool.filter(x=>sf.ok(x.c)):pool; let all=!sf.known, picked=[];
+  const DEST={bf:"onto the battlefield"+(sf.tapped?" tapped":""),hand:"into your hand",top:"on top of your library",gy:"into your graveyard",split:"one onto the battlefield tapped, the other into your hand"};
+  const finish=()=>{const xs=picked.map(id=>g.lib.find(x=>x.i===id)).filter(Boolean); $("#sheet").classList.remove("open");
+    if(sf.to==="top"){xs.forEach(x=>g.lib.splice(g.lib.indexOf(x),1)); shuffle(g.lib); xs.forEach(x=>g.lib.push(x));}
+    else{xs.forEach((x,k)=>{const dest=sf.to==="split"?(k===0?"bf":"hand"):sf.to; moveCard(g,x.i,dest); if(dest==="bf"){x.et=g.turn; if(sf.tapped||sf.to==="split")x.t=true;}}); shuffle(g.lib);}
+    const msg=src.c.name+": "+(xs.length?"found "+xs.map(x=>x.c.name).join(" and ")+", put "+DEST[sf.to]+".":"searched and took nothing.")+" Library shuffled."; glog(g,msg); sfx("shuffle"); after(); render(); toast(msg); if(after2)after2();};
+  const draw=()=>{const list=all?pool:fit, seen=new Set();
+    openSheet(h("h2",{text:"Search your library"}),
+      h("p",{text:src.c.name+": choose "+(sf.upto?"up to ":"")+sf.n+" "+sf.what+(sf.n>1?" cards":" card")+". "+(sf.n>1?"They go ":"It goes ")+DEST[sf.to]+"."}),
+      !sf.known?h("p",{class:"note",text:"I couldn't read exactly which cards this allows, so your whole library is shown. Pick one the card allows."}):(!sf.strict&&!all?h("p",{class:"note",text:"This card has an extra condition I can't check, so make sure your pick fits it."}):null),
+      list.length?h("div",{class:"grid sug srch"},list.map(x=>{const on=picked.includes(x.i);
+        return h("button",{class:"pic"+(on?" on":""),type:"button","aria-pressed":String(on),"aria-label":x.c.name+(on?", chosen":""),onclick:()=>{ if(on)picked=picked.filter(v=>v!==x.i); else if(picked.length<sf.n)picked.push(x.i); else if(sf.n===1)picked=[x.i]; else{toast("You've already chosen "+sf.n+". Tap one to swap it out.");return;} sfx("pick"); if(sf.n===1&&picked.length===1){finish();return;} draw(); }},cardImg(x.c,false,true),h("span",{class:"sname",text:x.c.name}),on?h("span",{class:"badge",text:"Chosen"}):null);}))
+        :h("p",{text:"Nothing in your library fits."}),
+      h("div",{class:"acts"},sf.n>1?act("Take "+(picked.length||"these")+(picked.length===1?" card":" cards"),finish,true):null,
+        sf.known&&fit.length<pool.length?act(all?"Show only cards that fit":"Show my whole library ("+pool.length+")",()=>{all=!all;draw();}):null,
+        act("Find nothing",()=>{picked=[];finish();})));};
+  sfx("peek"); draw();}
+function autoFx(g,src,text){ /* the easy automatic bits of a card: drawing and life. Returns what it did, or "" */
+  const t=(text||"").replace(/\([^)]*\)/g,""), out=[]; let m;
+  if((m=/(?:^|[.,] |then |and )(?:you )?draw (a|an|one|two|three|four|five|six|seven|\d+) cards?/i.exec(t))&&!/target (player|opponent) draws/i.test(t)){const n=NUMW[m[1].toLowerCase()]||Number(m[1])||1, k=drawN(g,n); out.push("drew "+k+" card"+(k===1?"":"s"));}
+  if((m=/you gain (\d+) life/i.exec(t))){g.life+=Number(m[1]); out.push("gained "+m[1]+" life");}
+  if((m=/you lose (\d+) life/i.exec(t))){g.life-=Number(m[1]); out.push("lost "+m[1]+" life");}
+  return out.join(", ");}
 function fixAtt(g){ /* attachments follow the rules when their creature leaves: equipment stays behind, auras go to the graveyard */
   for(const s of [g,g&&g.opp]){ if(!s)continue; for(const z of ZONES)for(const y of s[z].slice()){ if(y.at==null)continue;
     if(z!=="bf"){delete y.at;continue;} if(s.bf.some(hh=>hh.i===y.at&&isCre(hh)))continue;
@@ -2239,11 +2276,11 @@ function abilitiesOf(c){const out=[], t=(c.text||"").split(" // ")[0].replace(/\
   for(const raw of t.split("\n")){const line=raw.trim(); let m;
     if((m=/^Equip(?: [a-z ]+)? ((?:\{[^}]+\})+)/i.exec(line))){out.push({equip:true,cost:m[1],tap:false,label:"Equip "+m[1]});continue;}
     if((m=/^((?:[^:"]*?)(?:\{[^}]+\})[^:"]*): (.+)$/.exec(line))){const cost=m[1], eff=m[2]; if(/^Add\b/i.test(eff)||/^[+\u2212-]?\d+$/.test(cost.trim()))continue;
-      out.push({cost,tap:/\{T\}/.test(cost),sac:/sacrifice (this|~|\w+)/i.test(cost)&&/Sacrifice/.test(cost),effect:eff,label:cost+": "+(eff.length>54?eff.slice(0,52)+"\u2026":eff)});} }
+      out.push({cost,tap:/\{T\}/.test(cost),sac:new RegExp("Sacrifice (this|~|"+c.name.split(" // ")[0].replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+")","i").test(cost),payLife:Number((/Pay (\d+) life/i.exec(cost)||[])[1]||0),effect:eff,label:cost+": "+(eff.length>54?eff.slice(0,52)+"\u2026":eff)});} }
   return out;}
 function payAbility(g,x,ab,go){ /* checks and pays the mana and tap for an ability, then runs go() */
   if(ab.tap&&x.t){sfx("error");toast(x.c.name+" is already tapped.");return;}
-  const cost=parseCost(ab.cost), need=cost.generic+cost.pips.length, pay=r=>{g.float=g.float||[]; for(const id of (r&&r.use)||[]){const f=findCard(g,id); if(f)f.x.t=true; g.float=g.float.filter(v=>v!==id);} if(cost.life)g.life-=cost.life; if(ab.tap)x.t=true; go(); };
+  const cost=parseCost(ab.cost), need=cost.generic+cost.pips.length, pay=r=>{g.float=g.float||[]; for(const id of (r&&r.use)||[]){const f=findCard(g,id); if(f)f.x.t=true; g.float=g.float.filter(v=>v!==id);} if(cost.life)g.life-=cost.life; if(ab.payLife)g.life-=ab.payLife; if(ab.tap)x.t=true; if(ab.sac&&g.bf.includes(x)){moveCard(g,x.i,"gy");} go(); };
   if(!need){pay(null);return;}
   const r=solvePay(manaSources(g).filter(u=>!(ab.tap&&u.id===x.i)),cost,0);
   if(r.ok){pay(r);return;}
@@ -2259,11 +2296,12 @@ function attachTo(g,x,free){ /* choose one of your creatures for an equipment or
 function useAbility(g,x,ab){
   if(ab.equip){attachTo(g,x);return;}
   let fx=null; try{fx=spellFx({name:x.c.name,text:ab.effect,type:"Instant"});}catch(e){}
-  const done=d=>{ if(ab.sac&&g.bf.includes(x))moveCard(g,x.i,"gy"); const dead=sweep(g), msg=x.c.name+": "+d+"."+(dead.length?" Died: "+dead.join(", ")+".":""); glog(g,msg); checkOver(g); after(); render(); if(g.over)sheetOver(g); else toast(msg); };
+  const srch=searchFx(ab.effect); if(srch){payAbility(g,x,ab,()=>{after();render();sheetSearch(g,x,srch);});return;}
+  const done=d=>{ const dead=sweep(g), msg=x.c.name+": "+d+"."+(dead.length?" Died: "+dead.join(", ")+".":""); glog(g,msg); checkOver(g); after(); render(); if(g.over)sheetOver(g); else toast(msg); };
   if(fx&&g.opp&&!g.over){
     if(fx.each){payAbility(g,x,ab,()=>{g.opp.life-=fx.n; if(fx.gain)g.life+=fx.gain; sfx("burn"); done(fx.n+" damage to the AI");});return;}
     pickTarget(g,x,fx,tg=>payAbility(g,x,ab,()=>{sfx(fx.k==="pump"?"play":"burn"); done(applyFx(g,g,fx,tg));}));return;}
-  payAbility(g,x,ab,()=>{sfx("play"); done("used its ability. Do this part by hand: "+ab.effect.replace(/\.$/,""));});}
+  payAbility(g,x,ab,()=>{sfx("play"); const auto=autoFx(g,x,ab.effect); done(auto?auto:"used its ability. Do this part by hand: "+ab.effect.replace(/\.$/,""));});}
 function ptOf(x){const m=/^(-?\d+|\*)\/(-?\d+|\*)/.exec(x.c.pt||""), b=m?[m[1]==="*"?0:Number(m[1]),m[2]==="*"?0:Number(m[2])]:[0,0], k=x.k||0, pu=x.pu||[0,0]; let ap=0,aq=0; for(const a of attsOf(x)){const ab=attBonus(a.c); ap+=ab.p; aq+=ab.q;} return [b[0]+k+pu[0]+ap,b[1]+k+pu[1]+aq];}
 const ptText=x=>{const [p,t]=ptOf(x); return p+"/"+t;};
 function spellFx(c){
@@ -2431,32 +2469,37 @@ function tryPlay(x,from,force){
   if(g.opp&&!g.over&&!r.land&&isSpellCard(x.c)){const fx=spellFx(x.c);
     if(fx&&fx.each){commitPlay(g,x,from,r); g.opp.life-=fx.n; if(fx.gain)g.life+=fx.gain; sfx("burn"); glog(g,x.c.name+": "+fx.n+" damage to the AI."); checkOver(g); after(); render(); if(g.over)sheetOver(g); else toast(x.c.name+": "+fx.n+" damage to the AI."); return;}
     if(fx){pickTarget(g,x,fx,tg=>castAt(g,x,from,r,fx,tg));return;} }
-  const msg=commitPlay(g,x,from,r); sfx(r.land?"land":"play"); after(); render(); if(!r.land||r.forced)toast(msg);
+  const msg=commitPlay(g,x,from,r); sfx(r.land?"land":"play"); let extra="";
+  const txt=(x.c.text||"").split(" // ")[0], spell=!r.land&&isSpellCard(x.c), etb=(/(?:^|\n)When (?:this|[^,\n]*?) enters(?: the battlefield)?,([^\n]*)/i.exec(txt)||[])[1]||"", doTxt=spell?txt:etb;
+  if(doTxt){const a=autoFx(g,x,doTxt); if(a){extra=" "+x.c.name+": "+a+"."; glog(g,x.c.name+": "+a+".");}}
+  after(); render(); if(!r.land||r.forced||extra)toast((r.land&&!r.forced?"":msg)+extra);
+  const sf2=doTxt?searchFx(doTxt):null; if(sf2){sheetSearch(g,x,sf2,()=>{ if(/Aura/.test(x.c.type)&&g.bf.includes(x)&&g.bf.some(y=>isCre(y)&&y!==x))attachTo(g,x,true); });return;}
   if(/Aura/.test(x.c.type)&&g.bf.includes(x)&&g.bf.some(y=>isCre(y)&&y!==x))attachTo(g,x,true);
 }
 let dragging=false, peekEl=null;
 function showPeek(c,hand){hidePeek(); peekEl=h("div",{class:"peek"+(hand?" hp":""),"aria-hidden":"true"},h("div",{class:"bigc"},cardImg(c))); document.body.append(peekEl);}
 function hidePeek(){ if(peekEl){peekEl.remove();peekEl=null;} }
-function peekHold(el,c){ /* press and hold to see the card big; let go to put it away */
-  let t=0,sx=0,sy=0; const stop=()=>{clearTimeout(t); if(peekEl){hidePeek();el.dataset.pk="1";setTimeout(()=>{delete el.dataset.pk;},400);}};
-  el.addEventListener("pointerdown",e=>{ if(e.button)return; sx=e.clientX;sy=e.clientY; clearTimeout(t); t=setTimeout(()=>{sfx("peek");showPeek(c);},300); });
-  el.addEventListener("pointermove",e=>{ if(!peekEl&&Math.abs(e.clientX-sx)+Math.abs(e.clientY-sy)>12)clearTimeout(t); });
+function peekHold(el,c){ /* press and hold to see the card big; it stays up until you tap outside it */
+  let t=0,sx=0,sy=0; const stop=()=>{clearTimeout(t);};
+  el.addEventListener("pointerdown",e=>{ if(e.button)return; sx=e.clientX;sy=e.clientY; clearTimeout(t); t=setTimeout(()=>{ if(dragging)return; el.dataset.pk="1"; setTimeout(()=>{delete el.dataset.pk;},900); handBox([{c}],0); },320); });
+  el.addEventListener("pointermove",e=>{ if(Math.abs(e.clientX-sx)+Math.abs(e.clientY-sy)>12)clearTimeout(t); });
   for(const k of ["pointerup","pointercancel","pointerleave"])el.addEventListener(k,stop);
   el.addEventListener("contextmenu",e=>e.preventDefault());
   return el;
 }
-function handBox(list,i0){ /* big look at a hand: stays open, step left and right, tap outside to close */
+function handBox(list,i0,extra){ /* big look at a hand: stays open, step left and right, tap outside to close */
   if(document.querySelector(".hbox")||!list.length)return; let i=Math.max(0,Math.min(list.length-1,i0)); const born=Date.now(), last=document.activeElement;
   const pic=h("div",{class:"hc"}), cnt=h("span",{class:"hn","aria-live":"polite"});
   const prev=h("button",{class:"btn",type:"button","aria-label":"Previous card",text:"\u2039"}), next=h("button",{class:"btn",type:"button","aria-label":"Next card",text:"\u203a"});
-  const show=()=>{pic.replaceChildren(cardImg(list[i].c,false,false)); cnt.textContent=(i+1)+" of "+list.length+": "+list[i].c.name; prev.disabled=i===0; next.disabled=i===list.length-1;};
+  const show=()=>{pic.replaceChildren(cardImg(list[i].c,false,false)); cnt.textContent=(list.length>1?(i+1)+" of "+list.length+": ":"")+list[i].c.name; prev.disabled=i===0; next.disabled=i===list.length-1; prev.style.visibility=next.style.visibility=list.length>1?"":"hidden"; if(xb){const a=extra(list[i]); xb.textContent=a?a.label:""; xb.hidden=!a;}};
   const go=d=>{const k=Math.max(0,Math.min(list.length-1,i+d)); if(k===i)return; i=k; sfx("flip"); show();};
   const close=()=>{box.remove(); document.removeEventListener("keydown",key); if(last&&last.focus)try{last.focus({preventScroll:true});}catch(e){}};
   const key=e=>{ if(e.key==="Escape")close(); else if(e.key==="ArrowLeft")go(-1); else if(e.key==="ArrowRight")go(1); };
   prev.onclick=e=>{e.stopPropagation();go(-1);}; next.onclick=e=>{e.stopPropagation();go(1);};
   const shut=h("button",{class:"btn small",type:"button",text:"Close",onclick:e=>{e.stopPropagation();close();}});
-  const box=h("div",{class:"hbox",role:"dialog","aria-modal":"true","aria-label":"Card close-up"},pic,cnt,h("div",{class:"hnav"},prev,shut,next),h("span",{class:"hint",text:"Swipe or use the arrows. Tap outside the card to go back."}));
-  let quiet=born+350; box.addEventListener("click",e=>{ if(Date.now()<quiet)return; if(!e.target.isConnected||!e.target.closest(".hc,.hnav")){ if(e.target.isConnected)close(); } });
+  const xb=extra?h("button",{class:"btn primary",type:"button",text:"",onclick:e=>{e.stopPropagation(); const a=extra(list[i]); close(); if(a&&a.fn)a.fn();}}):null;
+  const box=h("div",{class:"hbox",role:"dialog","aria-modal":"true","aria-label":"Card close-up"},pic,cnt,h("div",{class:"hnav"},prev,shut,next),xb,h("span",{class:"hint",text:list.length>1?"Swipe or use the arrows. Tap outside the card to go back.":"Tap outside the card to go back."}));
+  let quiet=born+350; box.addEventListener("click",e=>{ if(Date.now()<quiet)return; if(!e.target.isConnected||!e.target.closest(".hc,.hnav,.btn")){ if(e.target.isConnected)close(); } });
   let sx=null; pic.addEventListener("dragstart",e=>e.preventDefault()); pic.addEventListener("pointerdown",e=>{sx=e.clientX; try{pic.setPointerCapture(e.pointerId);}catch(err){}}); pic.addEventListener("pointerup",e=>{ if(sx==null)return; const dx=e.clientX-sx; sx=null; if(Math.abs(dx)>36){quiet=Date.now()+350;go(dx<0?1:-1);} }); pic.addEventListener("pointercancel",()=>{sx=null;});
   box.addEventListener("touchmove",e=>e.preventDefault(),{passive:false}); box.addEventListener("contextmenu",e=>e.preventDefault());
   document.addEventListener("keydown",key); document.body.appendChild(box); show(); sfx("peek"); shut.focus({preventScroll:true});
@@ -2484,7 +2527,7 @@ function fanCtl(fan,g){
     el.style.opacity=".3"; const body=$(".ts-body"); if(body)body.classList.add("drop"); place(e); };
   const end=(e,cancel)=>{ if(pid==null)return; clearTimeout(hold); pid=null;
     if(ghost){const over=!cancel&&place(e), x=g.hand[cur], el=cards()[cur]; ghost.remove(); ghost=null; dragging=false; if(el)el.style.opacity=""; const body=$(".ts-body"); if(body)body.classList.remove("drop","over"); if(over&&x)tryPlay(x,"hand"); else sfx("drop"); return;}
-    if(peeking){peeking=false; hidePeek(); cards().forEach(c=>c.classList.remove("up")); return;}
+    if(peeking){peeking=false; hidePeek(); cards().forEach(c=>c.classList.remove("up")); if(!cancel&&g.hand[cur])handBox(g.hand,cur,x=>({label:"Play it",fn:()=>tryPlay(x,"hand")})); return;}
     if(cancel||moved||!g.hand[cur])return;
     if(tapT&&tapI===cur){clearTimeout(tapT);tapT=0;tryPlay(g.hand[cur],"hand");}
     else{clearTimeout(tapT); tapI=cur; tapT=setTimeout(()=>{tapT=0; if(g.hand[tapI])openViewer(g.hand,tapI,"hand");},260);} };
