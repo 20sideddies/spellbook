@@ -116,6 +116,8 @@ main{max-width:860px;margin:0 auto;padding:16px}
 .log{font-size:13px;color:var(--muted);margin:0;padding-left:18px}
 #sheet{position:fixed;inset:0;z-index:40;background:rgba(5,12,16,.55);display:none;align-items:flex-end;justify-content:center}
 #sheet.open{display:flex}
+.floatback{position:fixed;left:10px;top:calc(env(safe-area-inset-top,0px) + 9px);z-index:39;min-height:40px;padding:0 14px;border-radius:99px;border:1px solid rgba(246,220,154,.55);background:rgba(16,11,26,.92);color:#f6dc9a;font:700 15px/1 var(--body);box-shadow:0 4px 14px rgba(0,0,0,.5);cursor:pointer;max-width:60vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sheetback{z-index:41}.floatback[hidden]{display:none}
 #sheet .box{background:var(--bg);width:100%;max-width:560px;max-height:88%;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:12px}
 #sheet .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #sheet .acts>:last-child:nth-child(odd){grid-column:1/-1} /* symmetry: a button left alone on the last row stretches across instead of sitting on the left */
@@ -404,6 +406,7 @@ body.at-play.mopen #rfb{display:block}
 .lp.two .lmed{background:linear-gradient(135deg,var(--pc),var(--pc2))}
 .lp.two .lpin::after{box-shadow:inset calc(var(--u)*6) 0 calc(var(--u)*12) calc(var(--u)*-4) var(--pc),inset calc(var(--u)*-6) 0 calc(var(--u)*12) calc(var(--u)*-4) var(--pc2),0 0 0 calc(var(--u)*.5) rgba(0,0,0,.55)}
 .cres{display:flex;flex-direction:column;gap:6px}
+.artgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}.arttile{display:flex;flex-direction:column;gap:4px;padding:0 0 6px;border-radius:12px;border:2px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;font:600 13px/1.2 var(--body);overflow:hidden;text-align:center}.arttile.on{border-color:var(--accent)}.arttile img,.arttile .noart{display:block;width:100%;aspect-ratio:626/457;object-fit:cover;background:var(--sunk)}.arttile span:last-child{padding:0 6px}
 .cres button{display:flex;align-items:center;gap:10px;text-align:left;padding:6px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;font:600 15px var(--body)}
 .cres img{width:64px;height:47px;object-fit:cover;border-radius:8px;flex:none}
 .lmed{position:absolute;top:calc(var(--u)*6);left:50%;transform:translateX(-50%);width:calc(var(--u)*24);height:calc(var(--u)*24);border-radius:50%;display:grid;place-items:center;font-size:calc(var(--u)*14);background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--pc) 80%,#fff),var(--pc) 60%,#000 130%);border:calc(var(--u)*1) solid #f6dc9a;box-shadow:0 calc(var(--u)*1.2) calc(var(--u)*4) rgba(0,0,0,.6),0 0 calc(var(--u)*8) var(--pc);pointer-events:none}
@@ -426,6 +429,8 @@ body.at-play.mopen #rfb{display:block}
 .ldelta{position:absolute;left:50%;top:calc(50% - var(--u)*14);text-shadow:0 1px 4px #000;transform:translateX(-50%);font:700 calc(var(--u)*11) var(--body);opacity:.85;pointer-events:none}
 .lwho{position:absolute;top:calc(var(--u)*4);left:0;right:0;text-align:center;font:700 calc(var(--u)*9)/1.1 var(--body);pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 calc(var(--u)*6)}
 .lwho i{font-style:normal;font-size:1.5em;vertical-align:-.12em;margin-right:.2em}
+.lpicb{position:absolute;bottom:calc(var(--u)*3);left:calc(50% - var(--u)*12.5);transform:translateX(-50%);z-index:3!important;border:1px solid rgba(255,255,255,.4);background:rgba(0,0,0,.28);color:#fff;border-radius:99px;padding:calc(var(--u)*2.2) calc(var(--u)*6);font:700 calc(var(--u)*7.5) var(--body);cursor:pointer;white-space:nowrap;line-height:1.15}
+.lpin .lmore{left:calc(50% + var(--u)*12.5)}.lpin.lwide .lpicb{bottom:calc(var(--u)*4.5)}
 .lmore{position:absolute;bottom:calc(var(--u)*3);left:50%;transform:translateX(-50%);z-index:2;border:1px solid rgba(255,255,255,.4);background:rgba(0,0,0,.28);color:#fff;border-radius:99px;padding:calc(var(--u)*2.2) calc(var(--u)*6);font:700 calc(var(--u)*7.5) var(--body);cursor:pointer;white-space:nowrap}
 .lmsg{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.82);font:800 calc(var(--u)*18) var(--display);pointer-events:none;text-align:center}
 .lhub{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:20;width:54px;height:54px;border-radius:50%;border:2px solid #f6dc9a;background:radial-gradient(circle at 35% 30%,#4a3a78,#14101f 70%);box-shadow:0 0 0 4px #07060c,0 0 18px rgba(246,220,154,.55)!important;color:#f6dc9a;font-size:22px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.6)}
@@ -529,6 +534,7 @@ body:not(.at-home):not(.at-life)::before{content:"";position:fixed;inset:0;z-ind
 .ts .pc.t .pci{transform:translate(-50%,-50%) rotate(14deg);filter:brightness(.55)}
 .grid.srch{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.grid.srch .pic{position:relative;padding:0;border:2px solid transparent;border-radius:8px;background:none;cursor:pointer;display:flex;flex-direction:column;gap:3px}.grid.srch .pic.on{border-color:var(--accent)}.grid.srch .pic img{display:block;width:100%;aspect-ratio:63/88;border-radius:4.75% / 3.5%}.grid.srch .sname{font-size:11px;line-height:1.2;color:var(--muted);text-align:center}.grid.srch .badge{position:absolute;top:4px;left:4px}
 .chip.cmdchip{align-self:center;display:inline-flex;align-items:center;gap:2px;max-width:100%}
+.fan.catch{outline:2px dashed var(--accent);outline-offset:-4px;border-radius:14px}
 .atg{position:absolute;left:2px;right:2px;bottom:2px;z-index:2;background:rgba(10,8,16,.88);color:#f6dc9a;border:1px solid rgba(246,220,154,.5);border-radius:6px;padding:1px 4px;font:600 9.5px/1.25 var(--body);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ptb{position:absolute;right:2px;top:2px;z-index:2;background:rgba(10,8,16,.86);color:#f6dc9a;border:1px solid rgba(246,220,154,.5);border-radius:7px;padding:0 5px;font:700 12px var(--body)}.ptb.hurt{color:#ff8f8f;border-color:#ff8f8f}
 .crow{display:flex;align-items:center;gap:10px;text-align:left;width:100%}.cthumb{flex:0 0 44px;width:44px}.cthumb img,.cthumb .rc{width:44px;height:auto;aspect-ratio:63/88;border-radius:4px;display:block}.cinfo{flex:1;display:flex;flex-direction:column;min-width:0;text-align:left}.crow .tag{flex:0 0 auto}.bar .next{white-space:nowrap}.cinfo small{color:var(--muted)}
@@ -615,7 +621,8 @@ body:not(.at-home):not(.at-life)::before{content:"";position:fixed;inset:0;z-ind
 <g class="sparks" fill="#fbe9b4"><path d="M38 37L39.5 42.5L45 44L39.5 45.5L38 51L36.5 45.5L31 44L36.5 42.5Z"/><path d="M352 27L354 34L361 36L354 38L352 45L350 38L343 36L350 34Z"/><path d="M96 18L96.9 21.1L100 22L96.9 22.9L96 26L95.1 22.9L92 22L95.1 21.1Z"/><path d="M308 70L308.9 73.1L312 74L308.9 74.9L308 78L307.1 74.9L304 74L307.1 73.1Z"/><path d="M372 115L373.1 118.9L377 120L373.1 121.1L372 125L370.9 121.1L367 120L370.9 118.9Z"/><path d="M22 123L23.1 126.9L27 128L23.1 129.1L22 133L20.9 129.1L17 128L20.9 126.9Z"/><path d="M140 27L140.7 29.3L143 30L140.7 30.7L140 33L139.3 30.7L137 30L139.3 29.3Z"/><path d="M262 20.5L262.8 23.2L265.5 24L262.8 24.8L262 27.5L261.2 24.8L258.5 24L261.2 23.2Z"/><path d="M330 157L330.7 159.3L333 160L330.7 160.7L330 163L329.3 160.7L327 160L329.3 159.3Z"/><path d="M66 167L66.7 169.3L69 170L66.7 170.7L66 173L65.3 170.7L63 170L65.3 169.3Z"/><path d="M384 57L384.7 59.3L387 60L384.7 60.7L384 63L383.3 60.7L381 60L383.3 59.3Z"/><path d="M12 72.5L12.8 75.2L15.5 76L12.8 76.8L12 79.5L11.2 76.8L8.5 76L11.2 75.2Z"/><path d="M176 11.5L176.6 13.4L178.5 14L176.6 14.6L176 16.5L175.4 14.6L173.5 14L175.4 13.4Z"/><path d="M232 57.5L232.6 59.5L234.5 60L232.6 60.5L232 62.5L231.4 60.5L229.5 60L231.4 59.5Z"/></g>
 </svg></template>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="sigil" viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke-width="2.5"/><circle cx="50" cy="50" r="35" fill="none" stroke-width="1" stroke-dasharray="2 4"/><polygon points="50.0,19.0 54.6,38.9 71.9,28.1 61.1,45.4 81.0,50.0 61.1,54.6 71.9,71.9 54.6,61.1 50.0,81.0 45.4,61.1 28.1,71.9 38.9,54.6 19.0,50.0 38.9,45.4 28.1,28.1 45.4,38.9" stroke="none"/><circle cx="50" cy="50" r="5.5" fill="#1a1230" stroke="none"/></symbol></svg>
-<div id="sheet" role="dialog" aria-modal="true" aria-label="Details"><div class="box" id="sheetbox"></div></div>
+<button id="backfab" class="floatback" type="button" hidden></button>
+<div id="sheet" role="dialog" aria-modal="true" aria-label="Details"><div class="box" id="sheetbox"></div><button id="sheetback" class="floatback" type="button" hidden></button></div>
 <button id="rfb" type="button" aria-label="Refresh the app">↻</button><button id="mmute" class="mt" type="button" aria-label="Turn the music off"></button><button id="mprev" class="mt" type="button" aria-label="Previous music track">‹</button><button id="mnext" class="mt" type="button" aria-label="Next music track">›</button><button id="nexttrack" type="button" aria-label="Music: show the back and next buttons" aria-expanded="false">♪</button>
 <div id="toast" role="status"></div><div id="hint" role="status"></div>
 <script>
@@ -896,10 +903,12 @@ function checkup(d){
   if(out.length===1&&p.have===p.target)out.push("Nothing else stands out.");
   return out;
 }
-function buildQuery(text,mode,colors,mv,ident){ /* turn the search box and filters into a Scryfall search */
+function buildQuery(text,mode,colors,mv,ident,xType,xText){ /* turn the search box and filters into a Scryfall search */
   const t=String(text).replace(/["“”]/g,"").trim(), parts=[];
   if(t){ if(mode==="text")parts.push('o:"'+t+'"'); else if(mode==="type")parts.push(...t.split(/\s+/).map(w=>"t:"+w)); else if(mode==="any")parts.push('(name:"'+t+'" or o:"'+t+'" or t:"'+t+'")'); else parts.push(t); }
   if(colors&&colors.length)parts.push("c>="+colors.join("").toLowerCase());
+  const ty=String(xType||"").replace(/["“”]/g,"").trim(), tx=String(xText||"").replace(/["“”]/g,"").trim();
+  if(ty)parts.push(...ty.split(/\s+/).map(w=>"t:"+w)); if(tx)parts.push('o:"'+tx+'"');
   if(ident)parts.push("id<="+(ident.length?ident.join("").toLowerCase():"c")); /* colour identity counts every mana symbol on the card, including ones in its rules text */
   if(mv==="1")parts.push("mv<=1"); else if(mv==="6")parts.push("mv>=6"); else if(mv)parts.push("mv="+mv);
   return parts.join(" ");
@@ -1114,12 +1123,12 @@ async function fetchCards(keys){ /* keys: card names or Scryfall ids */
   return got;
 }
 const netError=()=>HOSTED?"The card lookup didn't come back. Try again in a moment.":"Couldn't reach the Scryfall card database. Check your internet connection and try again.";
-let searchSeq=0, sMode=ls.get("sb.smode","name"), sColors=[], sMv="", sCmd=ls.get("sb.scmd",true)!==false;
+let searchSeq=0, sMode=ls.get("sb.smode","name"), sColors=[], sMv="", sCmd=ls.get("sb.scmd",true)!==false, sType="", sText="";
 function searchIdent(){ /* the colours the deck you're adding to is allowed, or null when the filter is off or there's nothing to go on */
   const d=decks.get(activeDeck); if(!sCmd||!d||!d.cards.length)return null; const cm=d.cards.some(e=>e.b==="cmd"); if(!cm&&d.format!=="commander")return null; if(!cm&&!d.cards.some(e=>!isLand(e.c)))return null; return deckIdentity(d);}
 async function runSearch(q,typing){
-  q=q.trim(); lastQuery=q; const id=++searchSeq, ident=searchIdent(), query=buildQuery(q,sMode,sColors,sMv,ident);
-  if(q.length<2&&!(sColors.length||sMv)||!query){results=null;drawResults();return;}
+  q=q.trim(); lastQuery=q; const id=++searchSeq, ident=searchIdent(), query=buildQuery(q,sMode,sColors,sMv,ident,sType,sText);
+  if(q.length<2&&!(sColors.length||sMv||sType.trim().length>1||sText.trim().length>1)||!query){results=null;drawResults();return;}
   if(!typing||!results){results={q,cards:results?results.cards:[],note:HOSTED?"Looking up cards…":"Searching…"};drawResults();}
   try{
     if(HOSTED){const cs=await askCards("Find up to 12 real cards that best match this search"+(sMode==="text"?" (cards whose rules text contains these words)":sMode==="type"?" (cards of this type or creature type)":"")+(sColors.length?", only cards that are "+sColors.join("")+" colored":"")+(sMv?", with mana value "+(sMv==="1"?"0 or 1":sMv==="6"?"6 or more":sMv):"")+". It may be a card name, part of a name, or a description of what the player wants: "+JSON.stringify(q.slice(0,200))); if(id!==searchSeq)return; results={q,cards:cs,note:cs.length?"":"No cards matched. Try a different name."};}
@@ -1179,7 +1188,7 @@ function rcard(c){ /* a drawn card for when no picture is available */
 }
 function cardImg(c,sm,alt){ if(!c.img)return rcard(c);
   const im=h("img",{src:sm?small(c.img):c.img,alt:alt?c.name:"",draggable:"false"}); im.addEventListener("error",()=>{im.replaceWith(rcard(c));}); return im;}
-const BUILD="Dec 14, 3:25 AM";
+const BUILD="Dec 14, 9:10 PM";
 const HOSTED=!!(window.claude&&window.claude.use); let sampleP=null;
 const FORMAT='Reply with only a JSON array, no other text. Each item is an object: {"name": string, "mana_cost": string like "{1}{R}{R}" ("" for lands), "mv": number, "type": full type line, "text": current Oracle rules text with \\n between abilities, "pt": "2/2" or "" if none, "loyalty": "" unless a planeswalker, "colors": array from W,U,B,R,G}. Only include real, officially printed Magic: The Gathering cards. Never invent a card. If nothing matches, reply [].';
 async function askCards(prompt){
@@ -1207,12 +1216,19 @@ function pc(x,onTap,noPeek){ /* a card on the table: hold it to see it big, wher
 
 /* ---------- sheet ---------- */
 function openSheet(...kids){const b=$("#sheetbox"), list=kids.flat(3).filter(Boolean), title=list[0]&&list[0].tagName==="H2"?list[0].textContent:"", same=$("#sheet").classList.contains("open")&&title&&b.dataset.t===title, keep=b.scrollTop;
-  b.replaceChildren(...list,h("button",{class:"btn",type:"button",onclick:closeSheet,text:"Close"})); b.dataset.t=title; b.scrollTop=same?keep:0; $("#sheet").classList.add("open");}
-function closeSheet(){$("#sheet").classList.remove("open"); render();}
+  b.replaceChildren(...list,h("button",{class:"btn",type:"button",onclick:closeSheet,text:"Close"})); b.dataset.t=title; b.scrollTop=same?keep:0; $("#sheet").classList.add("open"); setTimeout(syncBack,0);}
+function closeSheet(){$("#sheet").classList.remove("open"); render(); syncBack();}
 $("#sheet").addEventListener("click",e=>{if(e.target.id==="sheet")closeSheet();});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("#sheet").classList.contains("open"))closeSheet();});
 const act=(label,fn,primary)=>h("button",{class:"btn"+(primary?" primary":""),type:"button",text:label,onclick:fn});
 async function copyText(t,okMsg){try{await navigator.clipboard.writeText(t);toast(okMsg);}catch(e){openSheet(h("h2",{text:"Copy this text"}),h("p",{class:"note",text:"Select all of it and copy."}),h("textarea",{class:"field",id:"copybox",readonly:true},t));}}
+/* a back button that stays in the top-left corner once you scroll, on pages and inside pop-ups */
+function syncBack(){const fab=$("#backfab"), sb=$("#sheetback"), open=$("#sheet").classList.contains("open"), box=$("#sheetbox");
+  const pb=document.querySelector("#view .phead .btn"); const showP=!open&&pb&&window.scrollY>70; fab.hidden=!showP; if(showP)fab.textContent=pb.textContent;
+  const showS=open&&box.scrollTop>70; sb.hidden=!showS; if(showS){const t=[...box.querySelectorAll("button")].reverse().find(b=>/^\u2039/.test(b.textContent.trim())); sb.textContent=t?t.textContent:"\u2039 Back"; sb.style.top=Math.max(8,box.getBoundingClientRect().top+8)+"px";}}
+window.addEventListener("scroll",syncBack,{passive:true}); document.addEventListener("scroll",e=>{ if(e.target&&e.target.id==="sheetbox")syncBack(); },{passive:true,capture:true});
+$("#backfab").addEventListener("click",()=>{const pb=document.querySelector("#view .phead .btn"); if(pb)pb.click();});
+$("#sheetback").addEventListener("click",()=>{const t=[...$("#sheetbox").querySelectorAll("button")].reverse().find(b=>/^\u2039/.test(b.textContent.trim())); if(t)t.click(); else closeSheet(); setTimeout(syncBack,30);});
 function softRender(){ if(dragging)return; const a=document.activeElement; if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&$("#view").contains(a))return; if($("#sheet").classList.contains("open"))return; render();}
 
 /* ---------- sound effects and music, all made in code ---------- */
@@ -1631,9 +1647,10 @@ function viewLife(){
     const chips=showCd?S.players.map((o,j)=>j===i?null:j).filter(j=>j!=null).map(j=>{const o=S.players[j], v=(p.cmd&&p.cmd[j])||0, c=slotOf[j];
       return h("button",{class:"lcd c"+c+(v?"":" zero")+(v>=21?" lethal":""),type:"button",style:"--oc:"+o.color,"aria-label":"Commander damage to "+p.name+" from "+o.name+": "+v+". Tap to add 1.",onclick:()=>{p.cmd=p.cmd||{}; p.cmd[j]=(p.cmd[j]||0)+1; p.life-=1; saveLife(); sfx("burn"); render();}},h("span",{text:o.icon}),h("b",{text:String(v)}));}):null;
     return box=h("div",{class:"lp"+(lifeDead(p)?" dead":"")+(S.first===i?" first":"")+(p.color2?" two":""),style:"--pc:"+p.color+";--pc2:"+(p.color2||p.color)},
-      h("div",{class:"lpin"+(p.show?" shown":""),style:"--r:"+rot+"deg;--art:"+(p.cmdr&&p.cmdr.art?"url("+p.cmdr.art+");--ap:center 18%":artUrl(p.art)),"data-rot":String(rot)},half("m",-1,"−"),half("p",1,"+"),
+      h("div",{class:"lpin"+(p.show?" shown":""),style:"--r:"+rot+"deg;--art:"+(p.cmdr&&p.cmdr.art&&p.pic!=="bg"?"url("+p.cmdr.art+");--ap:center 18%":artUrl(p.art)),"data-rot":String(rot)},half("m",-1,"−"),half("p",1,"+"),
         h("button",{class:"lchev"+(p.show?" up":""),type:"button","aria-label":(p.show?"Hide":"Show")+" the name for "+p.name,"aria-expanded":String(!!p.show),onclick:()=>{p.show=!p.show;saveLife();sfx("click");render();}}),
         p.show?[h("div",{class:"lmed",text:p.icon}),h("div",{class:"lplate"},p.name,p.cmdr?h("small",{text:p.cmdr.name}):null)]:null,num,delta,lifeDead(p)?h("div",{class:"ldead",text:"\u2620 Defeated"}):null,
+        h("button",{class:"lpicb",type:"button","aria-label":"Change the picture for "+p.name,text:"\u{1F5BC}",onclick:()=>sheetLifeArt(i)}),
         chips,h("button",{class:"lmore",type:"button","aria-label":"Commander damage and more for "+p.name,text:extra||"•••",onclick:()=>sheetLifePlayer(i)}),
         S.first===i?h("div",{class:"lmsg",text:"You go first!"}):p._roll?h("div",{class:"lmsg",text:"\u{1F3B2} "+p._roll}):null));};
   return [h("div",{class:"ltable"},h("div",{class:"lframe"}),h("div",{class:"lifeg",style:"grid-template-rows:"+rows.map(r=>rows.length>1&&S.players.length!==2&&r.length===1?"minmax(0,.62fr)":"minmax(0,1fr)").join(" ")},rows.map(r=>h("div",{class:"lrow",style:"grid-template-columns:repeat("+r.length+",minmax(0,1fr))"},r.map(rot=>panel(rot))))),
@@ -1647,16 +1664,32 @@ function layoutLife(){const tb=document.querySelector(".ltable"); if(!tb)return;
   document.querySelectorAll(".lp").forEach(c=>{const r={width:c.offsetWidth,height:c.offsetHeight}, i=c.firstElementChild, side=Math.abs(Number(i.dataset.rot))===90, w=side?r.height:r.width, hh=side?r.width:r.height;
   i.style.width=w+"px"; i.style.height=hh+"px"; const wide=w/hh>1.35; i.classList.toggle("lwide",wide); i.style.setProperty("--u",(wide?Math.min(w/150,hh/72):Math.min(w/100,hh/112))+"px");});}
 ["resize","orientationchange"].forEach(ev=>window.addEventListener(ev,()=>{if(route.v==="life"){layoutLife();setTimeout(layoutLife,350);}}));
+function sheetLifeArt(i){ /* one simple place to choose a panel's picture: any card's art, or one of the backgrounds */
+  const S=lifeS, p=S.players[i], T="Picture for "+p.name, done=msg=>{saveLife(); sfx("pick"); closeSheet(); toast(msg);};
+  const pickCard=c=>{setCmdr(p,c); p.pic="card"; done(p.name+"\u2019s panel now shows "+c.name+".");};
+  const tile=c=>h("button",{type:"button",class:"arttile"+(p.pic!=="bg"&&p.cmdr&&p.cmdr.name===c.name?" on":""),"aria-label":"Use "+c.name,onclick:()=>pickCard(c)},c.art?h("img",{src:c.art,alt:"",loading:"lazy"}):h("span",{class:"noart"}),h("span",{text:c.name}));
+  const box=h("div",{class:"artgrid","aria-live":"polite"}); let t=0;
+  const find=q=>{clearTimeout(t); q=q.trim(); if(q.length<2){box.replaceChildren();return;} box.replaceChildren(h("p",{class:"note",text:"Searching\u2026"}));
+    t=setTimeout(async()=>{ try{const r=await fetch("https://api.scryfall.com/cards/search?order=edhrec&unique=cards&q="+encodeURIComponent(q)); const j=r.ok?await r.json():{data:[]};
+        const list=(j.data||[]).slice(0,12).map(c=>{const iu=c.image_uris||(c.card_faces&&c.card_faces[0]&&c.card_faces[0].image_uris)||{}; return {name:c.name,art:iu.art_crop||"",ci:c.color_identity||[]};}).filter(c=>c.art);
+        box.replaceChildren(...(list.length?list.map(tile):[h("p",{class:"note",text:"No cards found with that name."})]));
+      }catch(e){box.replaceChildren(h("p",{class:"note",text:"Couldn\u2019t reach the card search. Check your connection."}));} },320);};
+  const seen=new Set(), mineC=[...(p.cmdrs||[]),...[...decks.values()].map(d=>d.cards.find(e=>e.b==="cmd")).filter(Boolean).map(e=>cmdrFromCard(e.c))].filter(c=>c.art&&!seen.has(c.name)&&seen.add(c.name)).slice(0,8);
+  openSheet(h("h2",{text:T}),
+    h("p",{class:"note",text:"Tap any picture and it\u2019s set. That\u2019s it."}),
+    HOSTED?null:[h("h3",{text:"Use a card\u2019s art"}),h("input",{class:"field",type:"search",placeholder:"Type any card name",autocomplete:"off",autocapitalize:"off",spellcheck:"false","aria-label":"Search for a card",style:"width:100%;font-size:18px",oninput:e=>find(e.target.value)}),box],
+    mineC.length?[h("h3",{text:"Your commanders"}),h("div",{class:"artgrid"},mineC.map(tile))]:null,
+    h("h3",{text:"Or a background"}),
+    h("div",{class:"pick art"},h("button",{type:"button",class:"none"+(p.pic==="bg"&&!p.art?" on":""),text:"Plain",onclick:()=>{p.art="";p.pic="bg";done(p.name+"\u2019s panel is plain now.");}}),
+      BGS.map((b,n)=>h("button",{type:"button",class:(p.pic==="bg"||!p.cmdr)&&p.art===b.id?"on":"","aria-label":b.n,style:"background-position:"+thumbPos(n)+"",onclick:()=>{p.art=b.id;p.pic="bg";done(p.name+"\u2019s panel now shows "+b.n+".");}}))),
+    h("div",{class:"acts"},act("\u2039 Back to "+p.name,()=>sheetLifePlayer(i))));
+}
 function sheetLifePlayer(i){const S=lifeS, p=S.players[i], again=()=>sheetLifePlayer(i);
   const row=(label,get,set)=>{const b=h("b",{text:String(get())}); return h("div",{class:"crow"},h("span",{text:label}),h("button",{type:"button","aria-label":"Less: "+label,text:"−",onclick:()=>{set(-1);b.textContent=String(get());saveLife();sfx("drop");}}),b,h("button",{type:"button","aria-label":"More: "+label,text:"+",onclick:()=>{set(1);b.textContent=String(get());saveLife();sfx("draw");}}));};
   openSheet(h("h2",{text:p.icon+" "+p.name}),
     h("label",{class:"row note"},"Name ",h("input",{class:"field",maxlength:"16",value:p.name,oninput:e=>{p.name=e.target.value.trim()||"Player "+(i+1);saveLife();}})),
-    h("h3",{text:"Commander"}),
-    p.cmdr?h("div",{class:"cres"},h("button",{type:"button",onclick:()=>{setCmdr(p,null);saveLife();again();}},p.cmdr.art?h("img",{src:p.cmdr.art,alt:""}):null,h("span",{text:p.cmdr.name+" (tap to remove)"}))):h("p",{class:"note",text:"Pick a commander and their art becomes this player\u2019s panel, with colours to match."}),
-    (()=>{const mine=(p.cmdrs||[]).filter(x=>!p.cmdr||x.name!==p.cmdr.name), dk=[...decks.values()].map(d=>d.cards.find(e=>e.b==="cmd")).filter(Boolean).map(e=>cmdrFromCard(e.c)).filter((c,n,a)=>a.findIndex(x=>x.name===c.name)===n&&(!p.cmdr||c.name!==p.cmdr.name));
-      const chips=(list)=>h("div",{class:"chips",style:"justify-content:flex-start"},list.map(c=>h("button",{class:"chip",type:"button",text:c.name,onclick:()=>{setCmdr(p,c);saveLife();sfx("pick");again();}})));
-      return [mine.length?[h("p",{class:"sect",text:p.name+"\u2019s commanders"}),chips(mine)]:null, dk.length?[h("p",{class:"sect",text:"From the decks on this phone"}),chips(dk)]:null];})(),
-    HOSTED?null:(()=>{const box=h("div",{class:"cres"}); return [h("label",{class:"row note"},"Find ",h("input",{class:"field",type:"search",placeholder:"Type a commander\u2019s name",autocomplete:"off",oninput:e=>cmdrSearch(e.target.value,box,c=>{setCmdr(p,c);saveLife();sfx("pick");again();})})),box];})(),
+    h("div",{class:"acts"},act("Change this panel\u2019s picture",()=>sheetLifeArt(i),true)),
+    p.cmdr?h("p",{class:"note",text:"Commander: "+p.cmdr.name}):null,
     h("h3",{text:"Commander damage taken"}),
     h("p",{class:"note",text:"Each tap also takes 1 life. 21 from one commander knocks a player out."}),
     S.players.map((o,j)=>j===i?null:row("From "+o.icon+" "+o.name,()=>p.cmd[j]||0,n=>{const v=Math.max(0,(p.cmd[j]||0)+n); if(v!==(p.cmd[j]||0)){p.life-=n;} p.cmd[j]=v;})),
@@ -1668,7 +1701,6 @@ function sheetLifePlayer(i){const S=lifeS, p=S.players[i], again=()=>sheetLifePl
     h("div",{class:"acts"},act("Save this look as a profile",()=>{saveProfile(p);sfx("pick");toast("Saved. Its code is "+profCode(p));again();},true)),
     h("p",{class:"note",text:"This look\u2019s code: "+profCode(p)}),
     h("label",{class:"row note"},"Load a code ",h("input",{class:"field",id:"pcode",maxlength:"22",placeholder:"Kevin-CFL",autocapitalize:"off",autocomplete:"off"}),h("button",{class:"btn small",type:"button",text:"Load",onclick:()=>{const q=profParse($("#pcode").value); if(!q){toast("That code doesn\u2019t look right. It should be a name, a dash, then three letters.");return;} Object.assign(p,q); saveProfile(q); saveLife(); sfx("pick"); again();}})),
-    h("h3",{text:"Background"}),h("div",{class:"pick art"},h("button",{type:"button",class:"none"+(!p.art?" on":""),"aria-pressed":String(!p.art),text:"Plain",onclick:()=>{p.art="";saveLife();sfx("click");again();}}),BGS.map((b,n)=>h("button",{type:"button",class:p.art===b.id?"on":"","aria-pressed":String(p.art===b.id),"aria-label":b.n,style:"background-position:"+thumbPos(n)+"",onclick:()=>{p.art=b.id;saveLife();sfx("click");again();}}))),
     h("h3",{text:"Icon"}),h("div",{class:"pick"},LICONS.map(c=>h("button",{type:"button",class:p.icon===c?"on":"","aria-pressed":String(p.icon===c),text:c,onclick:()=>{p.icon=c;saveLife();sfx("click");again();}}))),
     h("h3",{text:"Colour"}),h("div",{class:"pick col"},LCOLS.map((c,n)=>h("button",{type:"button",class:p.color===c?"on":"","aria-pressed":String(p.color===c),"aria-label":"Colour "+(n+1),style:"background:"+c,onclick:()=>{p.color=c;delete p.color2;saveLife();sfx("click");again();}}))));
 }
@@ -1812,7 +1844,7 @@ let addBoard="main";
 const TYPEWORD={Creatures:"creature",Planeswalkers:"planeswalker",Instants:"instant",Sorceries:"sorcery",Artifacts:"artifact",Enchantments:"enchantment",Battles:"battle",Lands:"land",Commander:"legendary creature"};
 function sheetGroup(d,g){ /* everything you can do with one section of the deck, from where you are */
   const es=d.cards.filter(e=>groupOf(e)===g), n=es.reduce((a,e)=>a+e.q,0), low=g.toLowerCase();
-  const find=()=>{activeDeck=d.id; ls.set("sb.active",d.id); addBoard=g==="Sideboard"?"side":g==="Commander"?"cmd":"main"; sColors=[]; sMv="";
+  const find=()=>{activeDeck=d.id; ls.set("sb.active",d.id); addBoard=g==="Sideboard"?"side":g==="Commander"?"cmd":"main"; sColors=[]; sMv=""; sType=""; sText="";
     if(TYPEWORD[g]){sMode="type";lastQuery=TYPEWORD[g];} else {sMode="name";lastQuery="";} results=null; $("#sheet").classList.remove("open"); location.hash="search"; setTimeout(()=>runSearch(lastQuery),50);};
   let armed=false;
   openSheet(h("h2",{text:g+" ("+n+")"}),
@@ -2205,8 +2237,8 @@ function viewSearch(){
   const my=[...decks.values()].filter(mine).sort((a,b)=>b.updated-a.updated); const d=decks.get(activeDeck);
   const again=fn=>{fn(); clearTimeout(typeT); render(); runSearch(lastQuery);};
   const idn=searchIdent(), cmdDeck=d&&(d.format==="commander"||d.cards.some(e=>e.b==="cmd")), cmdCard=d&&d.cards.find(e=>e.b==="cmd"), idAll=d&&cmdDeck?deckIdentity(d):[];
-  const nf=(sMode!=="name"?1:0)+(sColors.length?1:0)+(sMv?1:0)+(idn?1:0);
-  const sum=[{name:"Name",text:"Rules text",type:"Type",any:"Anything"}[sMode]||"Name",sColors.length?sColors.map(k=>({W:"White",U:"Blue",B:"Black",R:"Red",G:"Green"})[k]).join(", "):null,sMv?({"1":"0\u20131 mana","6":"6+ mana"}[sMv]||sMv+" mana"):null,idn?"fits "+(idn.join("")||"colorless")+" commander":null,"adding to "+(d?d.name:"a new deck")].filter(Boolean).join(" \u00b7 ");
+  const nf=(sMode!=="name"?1:0)+(sColors.length?1:0)+(sMv?1:0)+(idn?1:0)+(sType.trim()?1:0)+(sText.trim()?1:0);
+  const sum=[{name:"Name",text:"Rules text",type:"Type",any:"Anything"}[sMode]||"Name",sColors.length?sColors.map(k=>({W:"White",U:"Blue",B:"Black",R:"Red",G:"Green"})[k]).join(", "):null,sMv?({"1":"0\u20131 mana","6":"6+ mana"}[sMv]||sMv+" mana"):null,sType.trim()?"type: "+sType.trim():null,sText.trim()?"text: "+sText.trim():null,idn?"fits "+(idn.join("")||"colorless")+" commander":null,"adding to "+(d?d.name:"a new deck")].filter(Boolean).join(" \u00b7 ");
   return [pageHead("Cards"),
     HOSTED?h("p",{class:"lead center"},"This is the preview inside Claude, where card lookups use Claude. The real app searches the full card database with pictures: ",h("a",{href:"https://20sideddies.github.io/spellbook/",style:"color:var(--accent)",text:"open Spellbook"}),"."):null,
     h("form",{class:"row",onsubmit:e=>{e.preventDefault();clearTimeout(typeT);runSearch($("#q").value);}},
@@ -2218,6 +2250,10 @@ function viewSearch(){
     h("div",{class:"seg",role:"group","aria-label":"What to search"},[["name","Name"],["text","Rules text"],["type","Type"],["any","Anything"]].map(([v,t])=>h("button",{class:sMode===v?"on":"",type:"button","aria-pressed":String(sMode===v),text:t,onclick:()=>again(()=>{sMode=v;ls.set("sb.smode",v);})}))),
     h("div",{class:"chips"},COLORS.map(k=>h("button",{class:"chip"+(sColors.includes(k)?" on":""),type:"button","aria-pressed":String(sColors.includes(k)),"aria-label":BASICNAME[k]+" color",onclick:()=>again(()=>{sColors=sColors.includes(k)?sColors.filter(x=>x!==k):[...sColors,k];})},h("span",{class:"pip "+k,style:"margin:0",text:k}))),
       h("select",{class:"field",id:"smv","aria-label":"Mana value",onchange:e=>again(()=>{sMv=e.target.value;})},[["","Any cost"],["1","0\u20131 mana"],["2","2 mana"],["3","3 mana"],["4","4 mana"],["5","5 mana"],["6","6+ mana"]].map(([v,t])=>h("option",{value:v,selected:sMv===v,text:t})))),
+    h("p",{class:"note center",text:"Combine as many of these as you like. They all apply together."}),
+    h("label",{class:"row note"},h("span",{style:"flex:0 0 78px",text:"Card type"}),h("input",{class:"field",id:"stype",style:"flex:1",type:"search",autocomplete:"off",autocapitalize:"off",spellcheck:"false",placeholder:"like equipment, or legendary elf",value:sType,oninput:e=>{sType=e.target.value; clearTimeout(typeT); typeT=setTimeout(()=>runSearch(lastQuery,true),420);}})),
+    h("label",{class:"row note"},h("span",{style:"flex:0 0 78px",text:"Card text"}),h("input",{class:"field",id:"stext",style:"flex:1",type:"search",autocomplete:"off",autocapitalize:"off",spellcheck:"false",placeholder:"like draw a card, or flying",value:sText,oninput:e=>{sText=e.target.value; clearTimeout(typeT); typeT=setTimeout(()=>runSearch(lastQuery,true),420);}})),
+    h("div",{class:"acts",style:"display:grid;grid-template-columns:1fr 1fr;gap:8px"},act("Search",()=>{clearTimeout(typeT);sFilt=false;render();runSearch(lastQuery);},true),act("Clear filters",()=>again(()=>{sType="";sText="";sColors=[];sMv="";}))),
     cmdDeck?h("button",{class:"chip cmdchip"+(sCmd?" on":""),type:"button","aria-pressed":String(sCmd),onclick:()=>again(()=>{sCmd=!sCmd;ls.set("sb.scmd",sCmd);})},
       h("span",{text:(sCmd?"\u2713 ":"")+"Only cards "+(cmdCard?cmdCard.c.name.split(",")[0]:"my commander")+" allows"}),idAll.length?idAll.map(k=>h("span",{class:"pip "+k,style:"margin:0 0 0 3px",text:k})):h("span",{class:"note",text:" (colorless)"})):null,
     cmdDeck&&sCmd?h("p",{class:"note center",text:"Hides any card with a mana symbol outside those colors, whether it's in the cost or in the card's text."}):null,
@@ -2576,9 +2612,9 @@ function handBox(list,i0,extra){ /* big look at a hand: stays open, step left an
   prev.onclick=e=>{e.stopPropagation();go(-1);}; next.onclick=e=>{e.stopPropagation();go(1);};
   const shut=h("button",{class:"btn small",type:"button",text:"Close",onclick:e=>{e.stopPropagation();close();}});
   const xb=extra?h("button",{class:"btn primary",type:"button",text:"",onclick:e=>{e.stopPropagation(); const a=extra(list[i]); close(); if(a&&a.fn)a.fn();}}):null;
-  const box=h("div",{class:"hbox",role:"dialog","aria-modal":"true","aria-label":"Card close-up"},pic,cnt,h("div",{class:"hnav"},prev,shut,next),xb,h("span",{class:"hint",text:list.length>1?"Swipe or use the arrows. Tap outside the card to go back.":"Tap outside the card to go back."}));
-  let quiet=born+350; box.addEventListener("click",e=>{ if(Date.now()<quiet)return; if(!e.target.isConnected||!e.target.closest(".hc,.hnav,.btn")){ if(e.target.isConnected)close(); } });
-  let sx=null; pic.addEventListener("dragstart",e=>e.preventDefault()); pic.addEventListener("pointerdown",e=>{sx=e.clientX; try{pic.setPointerCapture(e.pointerId);}catch(err){}}); pic.addEventListener("pointerup",e=>{ if(sx==null)return; const dx=e.clientX-sx; sx=null; if(Math.abs(dx)>36){quiet=Date.now()+350;go(dx<0?1:-1);} }); pic.addEventListener("pointercancel",()=>{sx=null;});
+  const box=h("div",{class:"hbox",role:"dialog","aria-modal":"true","aria-label":"Card close-up"},pic,cnt,h("div",{class:"hnav"},prev,shut,next),xb,h("span",{class:"hint",text:list.length>1?"Use the arrows to see the other cards. Tap outside the card to go back.":"Tap outside the card to go back."}));
+  const quiet=born+350; box.addEventListener("click",e=>{ if(Date.now()<quiet)return; if(!e.target.isConnected||!e.target.closest(".hc,.hnav,.btn")){ if(e.target.isConnected)close(); } });
+  pic.addEventListener("dragstart",e=>e.preventDefault());
   box.addEventListener("touchmove",e=>e.preventDefault(),{passive:false}); box.addEventListener("contextmenu",e=>e.preventDefault());
   document.addEventListener("keydown",key); document.body.appendChild(box); show(); sfx("peek"); shut.focus({preventScroll:true});
 }
@@ -2593,12 +2629,25 @@ function slideHold(box,list){ /* opening hand: hold a card to open the close-up;
   return box;
 }
 function handCard(g,x,i){const el=pc(x,e=>{ if(e&&e.detail===0)openViewer(g.hand,i,"hand"); },true); el.dataset.i=String(i); return el;}
+function bfDrag(el,x,g){ /* drag a card off the battlefield down onto your hand to take it back */
+  let pid=null,sx=0,sy=0,ghost=null;
+  const overHand=e=>{const b=$(".bar"); return !!b&&e.clientY>b.getBoundingClientRect().top;};
+  const place=e=>{ghost.style.left=e.clientX+"px"; ghost.style.top=e.clientY+"px"; const f=$(".fan"); if(f)f.classList.toggle("catch",overHand(e));};
+  const stop=(e,cancel)=>{ if(pid==null)return; pid=null; if(!ghost)return; const drop=!cancel&&overHand(e); ghost.remove(); ghost=null; dragging=false; el.style.opacity=""; const f=$(".fan"); if(f)f.classList.remove("catch");
+    el.dataset.pk="1"; setTimeout(()=>{delete el.dataset.pk;},500);
+    if(drop){moveCard(g,x.i,"hand"); delete x.at; delete x.ato; sfx("draw"); after(); render(); toast(x.c.name+" is back in your hand. Untap any lands you tapped for it.");} else sfx("drop"); };
+  el.addEventListener("pointerdown",e=>{ if(e.button||pid!=null)return; pid=e.pointerId; sx=e.clientX; sy=e.clientY; });
+  el.addEventListener("pointermove",e=>{ if(pid!==e.pointerId)return; if(ghost){place(e);e.preventDefault();return;} const dx=e.clientX-sx, dy=e.clientY-sy;
+    if(dy>16&&Math.abs(dy)>Math.abs(dx)*1.2){ try{el.setPointerCapture(pid);}catch(err){} dragging=true; sfx("pick"); const w=el.offsetWidth; ghost=h("div",{class:"ghost",style:"width:"+w+"px;height:"+Math.round(w*1.397)+"px"},cardImg(x.c,true)); document.body.append(ghost); el.style.opacity=".3"; place(e);} });
+  el.addEventListener("pointerup",e=>{ if(pid===e.pointerId)stop(e,false); }); el.addEventListener("pointercancel",e=>{ if(pid===e.pointerId)stop(e,true); });
+  el.addEventListener("touchmove",e=>{ if(ghost)e.preventDefault(); },{passive:false});
+}
 function fanCtl(fan,g){
   let pid=null,sx=0,sy=0,cur=-1,ghost=null,hold=0,peeking=false,moved=false,tapT=0,tapI=-1;
   const cards=()=>[...fan.querySelectorAll(".pc")];
   const setCur=i=>{ if(i===cur||!g.hand[i])return; sfx(cur<0?"peek":"flip"); cur=i; cards().forEach((c,k)=>c.classList.toggle("up",peeking&&k===i)); if(peeking)showPeek(g.hand[i].c,true); };
   const under=e=>{const r=fan.getBoundingClientRect(), y=Math.min(Math.max(e.clientY,r.top+14),Math.min(r.bottom,window.innerHeight)-6), t=document.elementFromPoint(e.clientX,y), el=t&&t.closest?t.closest(".fan .pc"):null; return el?Number(el.dataset.i):-1;};
-  const startPeek=e=>{clearTimeout(hold); clearTimeout(tapT); tapT=0; peeking=true; const i=e?under(e):cur, k=i>=0?i:cur; cur=-1; setCur(k);};
+  const startPeek=e=>{clearTimeout(hold); clearTimeout(tapT); tapT=0; peeking=true; const k=cur; cur=-1; setCur(k);};
   const place=e=>{ghost.style.left=e.clientX+"px";ghost.style.top=e.clientY+"px"; const b=$(".bar"), over=b&&e.clientY<b.getBoundingClientRect().top, body=$(".ts-body"); if(body)body.classList.toggle("over",!!over); return over;};
   const begin=e=>{ if(ghost||pid==null||!g.hand[cur])return; clearTimeout(hold); clearTimeout(tapT); tapT=0; hidePeek(); peeking=false; sfx("pick"); const el=cards()[cur]; cards().forEach(c=>c.classList.remove("up")); dragging=true;
     const r=el.getBoundingClientRect(), w=el.offsetWidth; ghost=h("div",{class:"ghost",style:"width:"+w+"px;height:"+Math.round(w*1.397)+"px"},cardImg(g.hand[cur].c,true)); document.body.append(ghost);
@@ -2606,15 +2655,15 @@ function fanCtl(fan,g){
   const end=(e,cancel)=>{ if(pid==null)return; clearTimeout(hold); pid=null;
     if(ghost){const over=!cancel&&place(e), x=g.hand[cur], el=cards()[cur]; ghost.remove(); ghost=null; dragging=false; if(el)el.style.opacity=""; const body=$(".ts-body"); if(body)body.classList.remove("drop","over"); if(over&&x)tryPlay(x,"hand"); else sfx("drop"); return;}
     if(peeking){peeking=false; hidePeek(); cards().forEach(c=>c.classList.remove("up")); if(!cancel&&g.hand[cur])handBox(g.hand,cur,x=>({label:"Play it",fn:()=>tryPlay(x,"hand")})); return;}
-    if(cancel||moved||!g.hand[cur])return;
+    if(cancel||!g.hand[cur])return; if(moved&&Math.abs(e.clientX-sx)+Math.abs(e.clientY-sy)>24)return;
     if(tapT&&tapI===cur){clearTimeout(tapT);tapT=0;tryPlay(g.hand[cur],"hand");}
     else{clearTimeout(tapT); tapI=cur; tapT=setTimeout(()=>{tapT=0; if(g.hand[tapI])openViewer(g.hand,tapI,"hand");},260);} };
   fan.addEventListener("pointerdown",e=>{const el=e.target.closest?e.target.closest(".pc"):null; if(!el||e.button||pid!=null)return; pid=e.pointerId; cur=Number(el.dataset.i); sx=e.clientX; sy=e.clientY; moved=false;
     try{fan.setPointerCapture(pid);}catch(err){} clearTimeout(hold); hold=setTimeout(()=>startPeek(null),280); });
   fan.addEventListener("pointermove",e=>{ if(pid!==e.pointerId)return; const dx=e.clientX-sx, dy=e.clientY-sy; if(Math.abs(dx)+Math.abs(dy)>10)moved=true;
     if(ghost){place(e);return;}
-    if(peeking){ if(e.clientY<fan.getBoundingClientRect().top-12)begin(e); else{const i=under(e); if(i>=0)setCur(i);} return; }
-    if(dy<-12&&Math.abs(dy)>Math.abs(dx))begin(e); else if(Math.abs(dx)>12)startPeek(e); });
+    if(peeking){ if(e.clientY<fan.getBoundingClientRect().top-12)begin(e); return; } /* the card you touched stays the card: sliding sideways no longer jumps to its neighbour */
+    if(dy<-12&&Math.abs(dy)>Math.abs(dx))begin(e); });
   fan.addEventListener("pointerup",e=>{ if(pid===e.pointerId)end(e,false); }); fan.addEventListener("pointercancel",e=>{ if(pid===e.pointerId)end(e,true); });
   fan.addEventListener("touchmove",e=>{ if(pid!=null)e.preventDefault(); },{passive:false});
   fan.addEventListener("contextmenu",e=>e.preventDefault());
@@ -2710,6 +2759,7 @@ function viewPlay(){
   const lands=g.bf.filter(x=>isLand(x.c)), crea=g.bf.filter(x=>!isLand(x.c)&&(/Creature/.test(x.c.type)||x.tok)), other=g.bf.filter(x=>!lands.includes(x)&&!crea.includes(x));
   const bfc=x=>{let t=0; const menu=/Equipment|Aura/.test(x.c.type)||(!isCre(x)&&!manaOf(x.c)&&abilitiesOf(x.c).length>0), host=x.at!=null?(x.ato&&g.opp?g.opp.bf:g.bf).find(y=>y.i===x.at):null, worn=isCre(x)?attsOf(x):[];
     const el=pc(x,()=>{ if(menu){openViewer([x],0,"bf");return;} if(t){clearTimeout(t);t=0;openViewer([x],0,"bf");} else t=setTimeout(()=>{t=0;toggleTap(x);},240); });
+    bfDrag(el,x,g);
     if(isCre(x)&&(g.opp||worn.length))el.append(h("span",{class:"ptb"+(x.dmg?" hurt":""),text:ptText(x)}));
     if(host)el.append(h("span",{class:"atg",text:"on "+(x.ato?"AI's ":"")+host.c.name}));
     if(worn.length)el.append(h("span",{class:"atg",text:"+ "+worn.map(a=>a.c.name).join(", ")}));
